@@ -22,8 +22,16 @@ this file.
   debugging to DSH workers with the DSH `subagent` tool. The lead mode sets the
   `dsh-worker` preset for children. Do not use Codex's own subagents, internal
   collaboration tools or a shell to launch another AI agent.
+- Decide how many workers the task needs. When independent workstreams can
+  advance concurrently, proactively run multiple workers in parallel instead of
+  serializing them by default; do not artificially limit the number of workers
+  to save agents. This is a standing sizing preference, not a claim that every
+  task needs more workers. For small, tightly coupled or shared-file work, use
+  fewer workers.
 - Define interfaces, dependencies, file ownership and acceptance criteria before
-  parallel work. Avoid splitting small tasks; prefer one coherent assignment.
+  parallel work. Give each worker a disjoint write scope so concurrent work
+  does not conflict. Avoid meaningless splitting; keep small or strongly
+  coupled changes in one coherent assignment.
 - If Agent Teams is enabled, use the shared task board to schedule and track
   work. Create and assign tasks as lead; workers claim or update their own
   tasks. The board has only `pending`, `in_progress` and `completed` statuses;
@@ -114,7 +122,10 @@ summaries.
 - Short build/test/error summary: roughly 100-300 tokens.
 - Major stage summary: roughly 1000-2000 tokens.
 
-Prefer one worker per coherent task and reuse it for related follow-up work.
+Size the worker pool to the work: use multiple workers in parallel for
+independent, non-conflicting workstreams, and reuse a worker for related
+follow-up or rework when continuity helps. One worker is fine for a small,
+tightly coupled task; avoid splitting work merely to increase agent count.
 Do not ask for whole files or complete logs when a relevant excerpt, path and
 reproduction suffice. Avoid routine progress messages.
 When Agent Teams is enabled, avoid duplicate task updates or messages; inspect

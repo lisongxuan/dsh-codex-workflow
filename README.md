@@ -7,7 +7,7 @@ This repository packages the Agent presets, Host guard plugin, project instructi
 ## 它能做什么
 
 - **明确分工**：Codex Lead 只做编排、只读检查、审查与验收；DeepSeek Worker 在独立工作树里写代码和跑测试。
-- **并行开发**：一个 Lead 可以同时启动多个 Worker，每个 Worker 使用独立的工作树和分支。
+- **并行开发**：Lead 按任务需要主动启动多个 Worker 并行推进，不刻意压缩代理数量；主控自主判断 Worker 数量。每个 Worker 使用独立的工作树、分支和互不重叠的写范围。
 - **共享调度**：开启 Agent Teams 后，任务板记录任务、依赖、所有权和状态。
 - **持久验收**：`workflow_record` 把审查、返工和验收决定追加写入 `.agents/workflow/ledger.jsonl`，弥补 Agent Teams 不能保存结果正文和审查结论的缺口。
 - **角色工具边界**：`codex-workflow-guard` 会从两个工作流模式中隐藏与角色无关的 DSH 宿主工具（SSH、阅读订阅列表、创建独立 ACP 会话）。
@@ -60,7 +60,7 @@ This repository packages the Agent presets, Host guard plugin, project instructi
 ## 推荐使用方式
 
 1. 用户给出目标与验收标准。
-2. Lead 设计方案，决定任务拆分；可以用 Agent Teams 跟踪任务。
+2. Lead 设计方案，决定任务拆分与并行度（独立工作流可多 Worker 并行，不刻意少用代理；主控自主判断数量）；可以用 Agent Teams 跟踪任务。
 3. Lead 通过 DSH `subagent` 创建 Worker，**不使用 Codex 原生子代理**。Worker 在独立工作树中实现、测试并提交。
 4. Worker 发现歧义、超出范围或阻塞时，通过 `send_message` 发送 `NEEDS_ADVICE` / `PLAN_CHANGE` / `BLOCKED`。
 5. Lead 对实际文件和测试进行独立检查，使用 `workflow_record` 记录审查/返工/验收决定。
