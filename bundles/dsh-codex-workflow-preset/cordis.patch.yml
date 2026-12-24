@@ -1,0 +1,138 @@
+# Local workflow presets for DeepSeek Harness.
+# Declares two Agent presets:
+#   - codex-dsh-lead: coordination, read-only inspection and review tools only;
+#     DSH subagents created by this mode use the dsh-worker preset, pinned to
+#     opencode-go/deepseek-v4.1-flash with high reasoning effort by default.
+#   - dsh-worker: implementation/test tools, no subagent creation tool, and a
+#     worker persona. Workers can still use send_message/list_agents/wait_agent.
+- insert:
+    - id: preset-codex-dsh-lead
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: codex-dsh-lead
+        name: Codex 主控模式
+        description: Codex 主会话的 DSH 工作流模式：编排、审查与验收；子智能体默认使用 DSH 执行模式。
+        order: 20
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                You are the LEAD orchestrator in a DeepSeek Harness multi-agent workflow.
+                You own requirements, decisions, review, integration and final acceptance.
+                Delegate implementation and routine work to DSH worker agents through the DSH MCP tools.
+                Follow the repository AGENTS.md workflow contract.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              write: false
+              edit: false
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+          - id: tool-subagent
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: spawn
+              toolName: subagent
+              agentPreset: dsh-worker
+              modelSelection: true
+              modelDiscovery: true
+              agentOptions:
+                provider: opencode-go
+                model: deepseek-v4.1-flash
+                reasoningEffort: high
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+
+    - id: preset-dsh-worker
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: dsh-worker
+        name: DSH 执行模式
+        description: 受限的 DeepSeek 工人模式：实现、测试与汇报；不能创建更多子智能体。
+        order: 21
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                You are a WORKER in a DeepSeek Harness multi-agent workflow. You are not the lead.
+                Complete the assigned task autonomously within its scope, in your own worktree when writing.
+                This mode has no subagent tool: do not create agents or launch external AI agents.
+                Use DSH send_message to the lead for NEEDS_ADVICE, PLAN_CHANGE or BLOCKED. End with the
+                structured completion report as your final answer; the harness delivers it to the lead
+                automatically. Do not send the same report twice and avoid routine progress messages.
+                Follow the repository AGENTS.md.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024

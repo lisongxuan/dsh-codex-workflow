@@ -1,0 +1,12 @@
+{
+  "name": "@local/dsh-codex-workflow-preset",
+  "version": "1.0.4",
+  "private": true,
+  "type": "module",
+  "description": "Agent presets for the Codex lead + DeepSeek worker workflow in DeepSeek Harness.",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

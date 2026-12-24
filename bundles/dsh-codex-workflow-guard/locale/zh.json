@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Codex 工作流守卫",
+    "description": "限制 Codex 工作流模式的宿主工具访问，并把审查决定持久化到项目台账。",
+    "detail": "docs/DETAIL.md"
+  }
+}

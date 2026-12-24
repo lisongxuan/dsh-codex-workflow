@@ -1,0 +1,18 @@
+# Reference fragment for the DSH ACP adapter configuration.
+# Merge agents.codex-acp into the existing dsh-acp-adapter entry; do not
+# replace other configured ACP agents.
+#
+# Replace the command with the absolute path of codex-acp on the DSH host.
+# Tested with @agentclientprotocol/codex-acp@2.16.0 and Codex CLI 0.177.4.
+- id: dsh-acp-adapter
+  name: '@zaimokuza/dsh-acp-adapter'
+  config:
+    agents:
+      codex-acp:
+        name: Codex
+        command: /absolute/path/to/codex-acp
+        env: {}
+        loginHint: codex login
+        runtime: codex
+        catalogId: codex-acp
+        args: []

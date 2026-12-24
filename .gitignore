@@ -1,0 +1,21 @@
+# Local/plugin artifacts
+node_modules/
+*.tgz
+
+# Runtime/session state when this repository is used as a workspace
+.agents/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs and OS files
+*.log
+.DS_Store

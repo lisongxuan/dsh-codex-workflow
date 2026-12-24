@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Codex workflow guard",
+    "description": "Restricts host-only tools for the Codex workflow presets and persists review decisions in a project ledger.",
+    "detail": "docs/DETAIL.md"
+  }
+}

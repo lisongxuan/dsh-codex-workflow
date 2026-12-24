@@ -1,0 +1,17 @@
+# Optional/recommended reference fragment for explicit worker route selection.
+# It allows the Lead's subagent tool to pass provider/model/reasoning_effort
+# fields. The Codex lead preset also fixes a default worker route
+# (opencode-go/deepseek-v4.1-flash, reasoningEffort: high) via agentOptions.
+#
+# The defaultModel entry stores only provider/model; reasoning effort for the
+# worker default comes from the lead preset's tool-subagent.agentOptions.
+- id: subagent-model-selection-settings
+  name: '@deepseek-ai/dsh-tool-subagent/model-selection-settings'
+  config:
+    enabled: true
+    allowedModels:
+      - provider: opencode-go
+        model: deepseek-v4.1-flash
+    defaultModel:
+      provider: opencode-go
+      model: deepseek-v4.1-flash

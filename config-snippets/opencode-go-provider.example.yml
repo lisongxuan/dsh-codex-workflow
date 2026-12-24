@@ -1,0 +1,14 @@
+# Reference fragment for a DSH pi-ai provider route named opencode-go.
+# Merge this into the existing llm-pi-ai provider map if you already have one.
+#
+# The tested profile uses apiKeyEnv: OPENCODE_GO_API_KEY. The pi-ai catalog's
+# native ambient environment name for opencode-go is OPENCODE_API_KEY, so use
+# the name that matches how your DSH host is configured. A DSH-supported
+# sign-in/provider UI can be used instead of an environment variable.
+# Never commit a credential value.
+- id: llm-pi-ai
+  name: '@deepseek-ai/dsh-llm-pi-ai'
+  config:
+    providers:
+      opencode-go:
+        apiKeyEnv: OPENCODE_GO_API_KEY

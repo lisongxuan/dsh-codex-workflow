@@ -1,0 +1,27 @@
+{
+  "name": "@local/dsh-codex-workflow-guard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Restricts host-only tools for the Codex workflow presets and persists review decisions in a project ledger.",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs/DETAIL.md",
+    "icon.svg",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
