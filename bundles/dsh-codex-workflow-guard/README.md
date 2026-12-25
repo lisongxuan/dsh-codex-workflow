@@ -11,7 +11,7 @@ Host plugin for the local Codex -> DeepSeek workflow.
 
 The guard is intentionally explicit rather than wildcard-based: it currently
 names the host tools that are visible in this profile. Add new names to
-`HOST_TOOLS_TO_DENY` in `index.js` if another host plugin starts offering tools.
+`HOST_TOOL_DENY` in `index.js` if another host plugin starts offering tools.
 
 ## Ledger record
 
