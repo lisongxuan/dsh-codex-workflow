@@ -13,7 +13,7 @@
 - **DSH**：提供 Agent 模式、子代理、工作树、Agent Teams 任务板和会话权限。
 - **ACP 适配器**：把 Codex 或 Qoder CLI 会话接进 DSH 的工作区。
 
-实现上，这套工作流基于 DSH 原生能力，由两个本地 DSH 插件、一份项目规则、几份参考配置和一个路由生成脚本组成；DSH、Codex/Qoder CLI、ACP 适配器和模型凭据来自你的本机环境。
+实现上，这套工作流基于 DSH 原生能力，由两个本地 DSH 插件、一份工作流规则单一来源（生成到三个模式 persona）、一份项目约定模板、几份参考配置和两个生成脚本组成；DSH、Codex/Qoder CLI、ACP 适配器和模型凭据来自你的本机环境。
 
 ## 它能做什么
 
@@ -37,15 +37,19 @@ flowchart LR
   L -->|"workflow_record"| D[".agents/workflow/ledger.jsonl"]
   P["codex-workflow-guard<br/>Host 插件"] -.->|"按角色收窄 DSH 工具、提供 workflow_record"| L
   P -.->|"按角色收窄 DSH 工具"| W
-  A["AGENTS.md<br/>角色行为规则"] -.-> L
+  R["templates/workflow-rules<br/>通用 / Lead / Worker 规则单一来源"] -->|"生成"| M["三个 preset persona"]
+  M -.-> L
+  M -.-> W
+  A["项目 AGENTS.md<br/>仅项目约定"] -.-> L
   A -.-> W
 ```
 
 各部分对应实现：
 
-- **模式包 `dsh-codex-workflow-preset`**：提供三个 Agent 模式。`codex-dsh-lead`（**Codex 主控模式**）给 Codex Lead；`acp-dsh-lead`（**ACP 主控模式**）给 Qoder CLI 等 ACP Lead，DSH 工具边界与前者相同；`dsh-worker`（**DSH 执行模式**）给 Worker。Lead 通过 `subagent` 创建 Worker 时默认使用后者。
+- **模式包 `dsh-codex-workflow-preset`**：提供三个 Agent 模式。`codex-dsh-lead`（**Codex 主控模式**）给 Codex Lead；`acp-dsh-lead`（**ACP 主控模式**）给 Qoder CLI 等 ACP Lead，DSH 工具边界与前者相同；`dsh-worker`（**DSH 执行模式**）给 Worker。Lead 通过 `subagent` 创建 Worker 时默认使用后者。三个模式的 persona 已内置由单一来源生成的通用 / Lead / Worker 工作流规则。
 - **守卫插件 `dsh-codex-workflow-guard`**：按角色收窄 DSH 工具范围；两个 Lead 模式都可用 `workflow_record`，用来把审查和验收结论写入 `.agents/workflow/ledger.jsonl`。
-- **规则文件 `templates/AGENTS.md`**：复制到目标项目根目录，约定 Lead 和 Worker 怎么分工、怎么沟通、怎么提交和验收。
+- **规则单一来源 `templates/workflow-rules/{common,lead,worker}.md`**：只在这里维护通用、Lead 和 Worker 工作流规则；`scripts/render-workflow-personas.mjs` 把它们和角色说明生成到三个 preset persona（`cordis.patch.yml`），并生成旧版兼容模板 `templates/AGENTS.compat.md`。`--check` 用于防漂移，同时拒绝 persona 中的 `{{` 插值语法（DSH 的 persona 前缀会严格解析 `{{...}}` 提示词变量，未知或格式错误会令提示词组装失败）。
+- **项目约定模板 `templates/AGENTS.md`**：复制到目标项目根目录，只写项目自己的构建、测试、代码风格、文件所有权等约定；它不再定义 Lead/Worker 角色，也不能覆盖系统、开发者、用户指令或系统安全要求。仍在使用 1.1.0 及更早 preset 的项目请用 `templates/AGENTS.compat.md` 兼容模板，升级 preset 后再迁移。
 - **Agent Teams**：DSH 内置任务板，用来跟踪任务、依赖和负责人；审查结论由 Lead 用 `workflow_record` 记录。
 - **工作树**：来自 DSH 的“变更请求与工作树”实验插件；Worker 在独立工作树中开发，Lead 按分支和提交审查、集成。
 
@@ -93,8 +97,11 @@ sequenceDiagram
 | [`bundles/dsh-codex-workflow-preset`](bundles/dsh-codex-workflow-preset) | 三个 Agent 模式：`Codex 主控模式`、`ACP 主控模式` 与 `DSH 执行模式` |
 | [`bundles/dsh-codex-workflow-guard`](bundles/dsh-codex-workflow-guard) | Host 插件：按角色收窄工具范围 + 两个 Lead 模式可用的 `workflow_record` |
 | [`bundles/dsh-codex-workflow-guard/docs/DETAIL.md`](bundles/dsh-codex-workflow-guard/docs/DETAIL.md) | 守卫插件的详细说明 |
-| [`templates/AGENTS.md`](templates/AGENTS.md) | 复制到目标项目根目录的角色规则 |
+| [`templates/workflow-rules`](templates/workflow-rules) | 通用 / Lead / Worker 工作流规则的单一来源 |
+| [`templates/AGENTS.md`](templates/AGENTS.md) | 复制到目标项目根目录的项目约定模板（不含角色规则） |
+| [`templates/AGENTS.compat.md`](templates/AGENTS.compat.md) | preset ≤1.1.0 使用的兼容模板（由规则单一来源生成） |
 | [`config-snippets`](config-snippets) | Codex/Qoder ACP Agent、`opencode-go` Provider、子智能体模型设置的参考片段 |
+| [`scripts/render-workflow-personas.mjs`](scripts/render-workflow-personas.mjs) | 生成三个 preset persona 与兼容模板；`--check` 检查漂移与 `{{` 插值 |
 | [`scripts/render-qoder-subagent-settings.mjs`](scripts/render-qoder-subagent-settings.mjs) | 按真实 Qoder 模型 id 生成子智能体 `allowedModels` 片段 |
 | [`examples/parallel-test`](examples/parallel-test) | 三 Worker 并行开发/集成的烟雾测试夹具 |
 | [`docs/import-guide.md`](docs/import-guide.md) | 跨环境导入的详细步骤和排错 |
@@ -114,8 +121,10 @@ sequenceDiagram
 | Qoder CLI | 配置级支持（未安装、未实测）：静态核查 `@qoder-ai/qodercli@1.2.7`；适配器目录快照为 `1.1.112` |
 | Worker 模型 | `opencode-go / deepseek-v4.1-flash` |
 | Worker 默认推理强度 | `high` |
-| `dsh-codex-workflow-preset` | `1.1.0` |
+| `dsh-codex-workflow-preset` | `1.2.0` |
 | `dsh-codex-workflow-guard` | `1.1.0` |
+
+本次 `1.2.0` 的规则拆分、生成与检查已在本地运行生成器 `--check` 和单元测试验证；**没有**在运行中的 DSH 上重新加载插件并新开会话实测生成后的 persona。已有运行时验证记录来自 1.1.0 及更早版本；更新后用 [`examples/parallel-test`](examples/parallel-test/README.md) 重跑烟雾测试，详见 [`docs/verification.md`](docs/verification.md)。
 
 ## 快速开始
 
@@ -124,7 +133,7 @@ sequenceDiagram
 1. 准备 DSH `0.3.0-rc.2` Web profile，确认 `opencode-go / deepseek-v4.1-flash` 能正常返回。
 2. 在 DSH 安装 ACP 适配器，启用“变更请求与工作树”实验插件，再安装本仓库的两个本地 bundle：[`dsh-codex-workflow-guard`](bundles/dsh-codex-workflow-guard) 和 [`dsh-codex-workflow-preset`](bundles/dsh-codex-workflow-preset)。
 3. 安装 `codex-acp`，登录 ChatGPT，在 ACP 适配器里添加 Codex Agent。
-4. 把 [`templates/AGENTS.md`](templates/AGENTS.md) 复制到目标项目根目录并提交。
+4. 把 [`templates/AGENTS.md`](templates/AGENTS.md) 作为目标项目的 `AGENTS.md` 模板，填写项目自己的构建/测试/布局/所有权约定并提交；Lead/Worker 工作流规则已在模式 persona 中，不需要再抄进项目文件。（若暂时仍使用 preset ≤1.1.0，改用 `templates/AGENTS.compat.md`，升级 preset 后再迁移。）
 5. 新建会话：先选 **Codex 主控模式**，再选 Codex 模型；做烟雾测试时开启 Agent Teams。Worker 默认使用 DeepSeek V4.1 Flash + High。
 6. 按 [`examples/parallel-test`](examples/parallel-test/README.md) 跑一次烟雾测试，预期看到 `ACCEPTANCE_OK`。
 
@@ -140,6 +149,7 @@ sequenceDiagram
 
 - **守卫的范围是 DSH 工具。** Codex/Qoder CLI 自带的 shell、文件工具和原生子代理由该 CLI 自身权限控制；新增的 Host 工具需要手动加进名单，Qoder 的只读与权限边界见 [`docs/qoder-guide.md`](docs/qoder-guide.md)。
 - **版本、Provider 和模型按环境配置。** 默认使用 `opencode-go / deepseek-v4.1-flash`，其他版本或名称需要相应调整；Qoder 模型 key 随账号变化，从实际模型列表选择。测试记录和已知限制见 [`docs/verification.md`](docs/verification.md)。
+- **项目规则不能覆盖系统安全要求。** `AGENTS.md` 只是项目约定；它与系统、开发者、用户指令或系统安全要求冲突时，必须遵循更高优先级指令并报告冲突。
 - **权限与凭据自己管理。** 按自己的风险模型设置权限；API Key、登录文件等凭证保留在本机。
 
 ## 参考项目

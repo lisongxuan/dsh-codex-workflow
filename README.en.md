@@ -13,7 +13,7 @@ This setup lets **Codex** or **Qoder CLI** act as the Lead and **DeepSeek** act 
 - **DSH**: provides agent modes, subagents, worktrees, the Agent Teams board and session permissions.
 - **ACP adapter**: connects the Codex or Qoder CLI session to the DSH workspace.
 
-It builds on DSH's native capabilities and consists of two local DSH plugins, one project rules file, a few reference configs and a route generator script; DSH, Codex/Qoder CLI, the ACP adapter and model credentials come from your local environment.
+It builds on DSH's native capabilities and consists of two local DSH plugins, one single source for the workflow rules (generated into the three mode personas), one project-conventions template, a few reference configs and two generator scripts; DSH, Codex/Qoder CLI, the ACP adapter and model credentials come from your local environment.
 
 > The detailed docs under `docs/` are in Chinese.
 
@@ -39,15 +39,19 @@ flowchart LR
   L -->|"workflow_record"| D[".agents/workflow/ledger.jsonl"]
   P["codex-workflow-guard<br/>Host plugin"] -.->|"Scope DSH tools by role; provide workflow_record"| L
   P -.->|"Scope DSH tools by role"| W
-  A["AGENTS.md<br/>Role rules"] -.-> L
+  R["templates/workflow-rules<br/>Single source: common / Lead / Worker rules"] -->|"generate"| M["Three preset personas"]
+  M -.-> L
+  M -.-> W
+  A["Project AGENTS.md<br/>Project conventions only"] -.-> L
   A -.-> W
 ```
 
 The parts map to the implementation:
 
-- **Modes: `dsh-codex-workflow-preset`**: provides three agent modes. `codex-dsh-lead` (**Codex 主控模式**) is for a Codex Lead; `acp-dsh-lead` (**ACP 主控模式**) is for an ACP CLI Lead such as Qoder CLI, with the same DSH tool boundary; `dsh-worker` (**DSH 执行模式**) is for Workers. When the Lead creates a Worker with `subagent`, it uses the worker mode by default.
+- **Modes: `dsh-codex-workflow-preset`**: provides three agent modes. `codex-dsh-lead` (**Codex 主控模式**) is for a Codex Lead; `acp-dsh-lead` (**ACP 主控模式**) is for an ACP CLI Lead such as Qoder CLI, with the same DSH tool boundary; `dsh-worker` (**DSH 执行模式**) is for Workers. When the Lead creates a Worker with `subagent`, it uses the worker mode by default. All three mode personas embed the common / Lead / Worker workflow rules generated from the single source.
 - **Guard: `dsh-codex-workflow-guard`**: scopes DSH tools by role and gives both Lead modes `workflow_record` for writing review and acceptance decisions to `.agents/workflow/ledger.jsonl`.
-- **Rules: `templates/AGENTS.md`**: copy it to the target project root; it defines how Lead and Workers divide work, communicate, commit and accept results.
+- **Single rule source: `templates/workflow-rules/{common,lead,worker}.md`**: maintain the common, Lead and Worker workflow rules only here. `scripts/render-workflow-personas.mjs` generates them plus role framing into the three preset personas (`cordis.patch.yml`) and generates the legacy compatibility template `templates/AGENTS.compat.md`. `--check` guards against drift and rejects `{{` interpolation syntax in personas (DSH persona prefixes resolve `{{...}}` prompt variables strictly; unknown or malformed groups fail prompt assembly).
+- **Project-conventions template: `templates/AGENTS.md`**: copy it to the target project root for the project's own build, test, code style, file-ownership and review conventions only. It no longer defines Lead/Worker roles and cannot override system, developer or user instructions or system safety requirements. Projects still on preset 1.1.0 or earlier should use the `templates/AGENTS.compat.md` compatibility template until the preset is upgraded.
 - **Agent Teams**: the built-in DSH task board for tasks, dependencies and owners; the Lead records review decisions with `workflow_record`.
 - **Worktrees**: provided by DSH's experimental "变更请求与工作树" plugin; Workers develop in separate worktrees, and the Lead reviews and integrates by branch and commit.
 
@@ -95,8 +99,11 @@ Key points:
 | [`bundles/dsh-codex-workflow-preset`](bundles/dsh-codex-workflow-preset) | Three agent modes: `Codex 主控模式`, `ACP 主控模式` and `DSH 执行模式` |
 | [`bundles/dsh-codex-workflow-guard`](bundles/dsh-codex-workflow-guard) | Host plugin: role-based tool scoping + `workflow_record` for both Lead modes |
 | [`bundles/dsh-codex-workflow-guard/docs/DETAIL.md`](bundles/dsh-codex-workflow-guard/docs/DETAIL.md) | Details of the guard plugin |
-| [`templates/AGENTS.md`](templates/AGENTS.md) | Role rules to copy into the target project root |
+| [`templates/workflow-rules`](templates/workflow-rules) | Single source for the common / Lead / Worker workflow rules |
+| [`templates/AGENTS.md`](templates/AGENTS.md) | Project-conventions template to copy into the target project root (no role rules) |
+| [`templates/AGENTS.compat.md`](templates/AGENTS.compat.md) | Compatibility template for presets ≤1.1.0 (generated from the rule source) |
 | [`config-snippets`](config-snippets) | Reference snippets for Codex/Qoder ACP agents, the `opencode-go` provider and subagent model settings |
+| [`scripts/render-workflow-personas.mjs`](scripts/render-workflow-personas.mjs) | Generates the three preset personas and compatibility template; `--check` verifies drift and `{{` interpolation |
 | [`scripts/render-qoder-subagent-settings.mjs`](scripts/render-qoder-subagent-settings.mjs) | Generates the `allowedModels` fragment from a real Qoder model id |
 | [`examples/parallel-test`](examples/parallel-test) | Smoke-test fixture for three Workers building and integrating in parallel |
 | [`docs/import-guide.md`](docs/import-guide.md) | Detailed import steps and troubleshooting |
@@ -116,8 +123,10 @@ Key points:
 | Qoder CLI | Config-level support (not installed/tested): static check of `@qoder-ai/qodercli@1.2.7`; adapter catalog snapshot lists `1.1.112` |
 | Worker model | `opencode-go / deepseek-v4.1-flash` |
 | Worker default reasoning effort | `high` |
-| `dsh-codex-workflow-preset` | `1.1.0` |
+| `dsh-codex-workflow-preset` | `1.2.0` |
 | `dsh-codex-workflow-guard` | `1.1.0` |
+
+The rule split, generation and checks in `1.2.0` were verified locally with the generator's `--check` and the unit test suites; **no** live DSH plugin reload or new-session test was run for the generated personas. Existing runtime verification records come from 1.1.0 and earlier; rerun the smoke test in [`examples/parallel-test`](examples/parallel-test/README.md) after updating. See [`docs/verification.md`](docs/verification.md) (Chinese).
 
 ## Quick start
 
@@ -126,7 +135,7 @@ Full steps, commands and a checklist are in [`docs/import-guide.md`](docs/import
 1. Prepare a DSH `0.3.0-rc.2` Web profile and confirm `opencode-go / deepseek-v4.1-flash` responds normally.
 2. In DSH, install the ACP adapter, enable the experimental "变更请求与工作树" plugin, then install the two local bundles from this repository: [`dsh-codex-workflow-guard`](bundles/dsh-codex-workflow-guard) and [`dsh-codex-workflow-preset`](bundles/dsh-codex-workflow-preset).
 3. Install `codex-acp`, log in to ChatGPT and add the Codex Agent in the ACP adapter.
-4. Copy [`templates/AGENTS.md`](templates/AGENTS.md) into the target project root and commit it.
+4. Use [`templates/AGENTS.md`](templates/AGENTS.md) as the target project's `AGENTS.md` template: fill in the project's own build/test/layout/ownership conventions and commit it. Lead/Worker workflow rules already ship in the mode personas and do not need to be copied into the project file. (If the installed preset is still ≤1.1.0, use `templates/AGENTS.compat.md` and migrate after upgrading the preset.)
 5. Create a new session: choose **Codex 主控模式** first, then a Codex model; enable Agent Teams for the smoke test. Workers default to DeepSeek V4.1 Flash + High.
 6. Follow [`examples/parallel-test`](examples/parallel-test/README.md) to run a smoke test; expect `ACCEPTANCE_OK`.
 
@@ -142,6 +151,7 @@ Setup, login, model discovery, background permissions and verification scope are
 
 - **The guard's scope is DSH tools.** Codex/Qoder CLI's own shell, file tools and native subagents follow that CLI's own permissions; new Host tools need to be added to the deny list manually. See the [Qoder guide](docs/qoder-guide.md) for Qoder's read-only and permission boundaries.
 - **Versions, provider and models depend on the environment.** The default is `opencode-go / deepseek-v4.1-flash`; other versions or names need matching adjustments. Qoder model keys vary by account, so pick from the actual model list. See [`docs/verification.md`](docs/verification.md) for test records and known limitations.
+- **Project rules cannot override system safety requirements.** `AGENTS.md` contains project conventions only; when it conflicts with system, developer or user instructions or system safety requirements, follow the higher-priority instruction and report the conflict.
 - **Permissions and credentials are yours to manage.** Set permissions to match your risk model; keep API keys, login files and other credentials on your machine.
 
 ## Reference projects

@@ -170,7 +170,7 @@ class PresetConfigurationTests(unittest.TestCase):
         self.assertNotIn("QODER_PERSONAL_ACCESS_TOKEN", yaml.safe_dump(agent))
         self.assertNotIn("QODER_SERVICE_ACCOUNT_KEY", yaml.safe_dump(agent))
 
-    def test_package_versions_are_bumped_for_the_new_mode(self):
+    def test_package_versions_are_bumped_for_the_workflow_rules_release(self):
         import json
 
         preset_package = json.loads(
@@ -179,7 +179,7 @@ class PresetConfigurationTests(unittest.TestCase):
         guard_package = json.loads(
             (ROOT / "bundles/dsh-codex-workflow-guard/package.json").read_text(encoding="utf-8")
         )
-        self.assertEqual(preset_package["version"], "1.1.0")
+        self.assertEqual(preset_package["version"], "1.2.0")
         self.assertEqual(guard_package["version"], "1.1.0")
 
 

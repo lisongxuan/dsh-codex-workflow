@@ -9,10 +9,12 @@ This directory contains a small three-worker workflow fixture from the verificat
 ## Try it
 
 1. Create a scratch Git project and copy the contents of `fixture/` into its `workflow-tests/parallel/` directory.
-2. Copy `../../templates/AGENTS.md` to the scratch project root. Commit both.
+2. Copy `../../templates/AGENTS.md` to the scratch project root as project conventions (it no longer contains the Lead/Worker workflow rules; those ship in the preset personas from preset 1.2.0). If the installed preset is still 1.1.0 or earlier, use the generated `../../templates/AGENTS.compat.md` instead. Commit both.
 3. Start a new Lead session in that project with **Codex 主控模式** and an available Codex ACP model (Agent Teams is recommended).
 4. Send the prompt from `prompt.md`.
 5. Expect three DSH workers to implement `stats.py`, `text.py`, `formatting.py` and their unittest files in separate worktrees, each with a local commit. The Lead should independently check them, record decisions with `workflow_record`, integrate them, and run the acceptance script.
+
+The generated persona from preset `1.2.0` has only been covered by generator and unit checks in this repository; no live DSH session smoke test was run for the generated personas yet. Running this smoke fixture is the suggested runtime verification after reloading the updated preset.
 
 Expected end state: the three unit-test files pass and:
 

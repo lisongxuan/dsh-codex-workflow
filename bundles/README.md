@@ -3,7 +3,7 @@
 These two bundles are installed as **local** DSH plugins; they are not published to npm.
 
 - `dsh-codex-workflow-guard` (`1.1.0`): Host plugin that applies the role tool boundary and registers the lead-only `workflow_record` tool for both lead modes.
-- `dsh-codex-workflow-preset` (`1.1.0`): Agent presets `codex-dsh-lead` ("Codex 主控模式"), `acp-dsh-lead` ("ACP 主控模式") and `dsh-worker` ("DSH 执行模式").
+- `dsh-codex-workflow-preset` (`1.2.0`): Agent presets `codex-dsh-lead` ("Codex 主控模式"), `acp-dsh-lead` ("ACP 主控模式") and `dsh-worker` ("DSH 执行模式"). Their persona prefixes are generated from `templates/workflow-rules/` by `scripts/render-workflow-personas.mjs`; run it with `--check` to verify drift and reject `{{` interpolation syntax.
 
 Install both with DSH's plugin manager, for example through **Plugins → Add plugin** and selecting each directory. Keep the cloned repository at a stable path: local installations link to these directories.
 

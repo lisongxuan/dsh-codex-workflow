@@ -26,7 +26,7 @@ reasoningEffort: high
 
 Lead 的 `subagent` 工具仍暴露 `provider`、`model`、`reasoning_effort` 字段（由模式的 `modelSelection` 开启）。如果 Lead 不传这些字段，Worker 使用模式的默认值；如果 Lead 显式传入字段，则使用传入的模型/强度（同时需要 Host 的子智能体模型选择设置允许该路由）。
 
-当前 persona 和 `AGENTS.md` 不要求 Lead 为 Worker 指定某种推理强度。这意味着默认是 high，但 Lead 仍有显式覆盖能力。若要强制某一个强度，需要在模式/插件或工具守卫层另外实现。
+当前工作流规则（`templates/workflow-rules/lead.md`，生成到 Lead persona）不要求 Lead 为 Worker 指定某种推理强度。这意味着默认是 high，但 Lead 仍有显式覆盖能力。若要强制某一个强度，需要在模式/插件或工具守卫层另外实现。
 
 如果要更换 Provider 或模型，编辑 [`../bundles/dsh-codex-workflow-preset/cordis.patch.yml`](../bundles/dsh-codex-workflow-preset/cordis.patch.yml) 的 Lead `tool-subagent.config.agentOptions`，重新安装 preset bundle，并新建 Lead 会话。
 
@@ -109,7 +109,7 @@ Lead 不应只接受完成报告。它应：
 Lead 确认每个分支确实对应被审查的 commit 后，执行本地集成并运行联合测试。注意：
 
 - Lead CLI 的原生 shell（已实测为 Codex 默认沙箱）可能无法写共享 `.git`，无法直接 merge；
-- 不要绕过沙箱。按 `AGENTS.md`，Lead 可以明确授权一个可信 DSH Worker 执行本地合并和运行组合测试，然后 Lead 自己检查集成后的文件和结果；
+- 不要绕过沙箱。按工作流规则（preset persona）中的集成例外，Lead 可以明确授权一个可信 DSH Worker 执行本地合并和运行组合测试，然后 Lead 自己检查集成后的文件和结果；
 - 不 push、不删除工作树，除非有明确授权；
 - 最终验收必须基于整合后的实际结果，而不能只看各 Worker 的局部测试报告。
 
@@ -123,7 +123,7 @@ Lead 确认每个分支确实对应被审查的 commit 后，执行本地集成�
 
 ## 提示词与 Token 开销
 
-`AGENTS.md` 中的上下文目标只是软建议，例如：
+`templates/workflow-rules/common.md`（生成到各 persona）中的上下文目标只是软建议，例如：
 
 - Lead 任务分配：约 300–800 tokens；
 - Worker 完成报告：约 200–500 tokens；
@@ -148,7 +148,7 @@ Lead 确认每个分支确实对应被审查的 commit 后，执行本地集成�
 
 - 确认 guard 插件已启用，且当前是新 revision 的 Lead 模式（`Codex 主控模式` 或 `ACP 主控模式`）会话；
 - 检查 Lead 是否看到了 `workflow_record`；
-- 检查 `AGENTS.md` 是否放在目标项目根目录并被加载。
+- 确认新会话已加载带工作流规则的 preset revision（`1.2.0` 起 persona 自带规则）；项目 `AGENTS.md` 只提供项目约定，不承载 Lead/Worker 规则（仍在使用 ≤1.1.0 旧 preset 时需按导入指南使用兼容模板）。
 
 ### 模式或 Worker 行为不符合预期
 

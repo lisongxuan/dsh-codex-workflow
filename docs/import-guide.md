@@ -3,8 +3,8 @@
 本文说明如何把本仓库的 Lead + DeepSeek Worker 工作流导入到另一台 DSH 环境。Lead 默认使用 Codex（已实测），也可以改用 Qoder CLI（配置级支持，未做真实握手实测）。导入分为三部分：
 
 1. 准备 DSH、ACP 适配器、Lead CLI 登录（Codex 或 Qoder CLI）、DeepSeek Provider 和 DSH 原生功能。
-2. 安装本仓库的两个本地 bundle（模式与守卫）。
-3. 在目标项目中放置 `AGENTS.md`，启动新的 Lead 会话并做烟雾测试。
+2. 安装本仓库的两个本地 bundle（模式与守卫）。`1.2.0` 起三个模式 persona 已内置由单一来源生成的工作流规则。
+3. 在目标项目中放置只含项目约定的 `AGENTS.md`（旧 preset 用兼容模板），启动新的 Lead 会话并做烟雾测试。
 
 > 本仓库不包含任何 API Key、Codex 登录文件、DSH token 或用户级路径。下面的占位符 `<...>` 需要替换成你的路径和值。
 
@@ -141,7 +141,7 @@ Provider 名称和模型 ID 是工作流配置的一部分。如果你使用不�
 
 ### 1.5 工作树插件与 Agent Teams
 
-**工作树**：本工作流依赖 DSH 的工作树工具（`enter_worktree`、`exit_worktree`）。在插件页面安装或启用官方实验插件 **“变更请求与工作树”**（测试 profile 中的 bundle 包名为 `@deepseek-ai/dsh-experimental-forge-bundle`）。没有工作树工具时，Worker 无法按 AGENTS.md 使用独立工作树。
+**工作树**：本工作流依赖 DSH 的工作树工具（`enter_worktree`、`exit_worktree`）。在插件页面安装或启用官方实验插件 **“变更请求与工作树”**（测试 profile 中的 bundle 包名为 `@deepseek-ai/dsh-experimental-forge-bundle`）。没有工作树工具时，Worker 无法按工作流规则（preset persona）使用独立工作树。
 
 **Agent Teams**：这是 DSH 的内置能力，在会话的模型菜单中按会话开启。任务板初始状态、依赖和所有权由 `team_task_*` 工具管理。工具只在开启 Team 模式的会话中出现。
 
@@ -182,6 +182,12 @@ git clone <your-repo-url> ~/dsh-codex-workflow
 
 本地 bundle 安装后是本地链接；不要安装后删除或移动仓库目录。升级时 `git pull` 后重新加载/重装 bundle。
 
+本仓库当前的 bundle 版本是 `dsh-codex-workflow-preset` `1.2.0` 和 `dsh-codex-workflow-guard` `1.1.0`。安装前可以在仓库根目录运行下面的检查，确认提交的 persona 与规则源一致且不含 `{{`：
+
+```sh
+node scripts/render-workflow-personas.mjs --check
+```
+
 ### 2.1 通过 DSH Web 插件页安装
 
 在 DSH Web 的 **插件 → 添加插件** 中，依次安装并启用：
@@ -199,21 +205,36 @@ git clone <your-repo-url> ~/dsh-codex-workflow
 
 ### 2.2 安装后重载
 
-插件文件发生变化时，在 DSH 插件管理器中重新启用/重装对应 bundle。**已有会话保留它启动时的 Agent Preset revision**；新模式或修改后的默认值只会在新的 Lead 会话中生效。
+插件文件发生变化时，在 DSH 插件管理器中重新启用/重装对应 bundle，或重启 DSH Host。**已有会话保留它启动时的 Agent Preset revision**；新模式、修改后的 persona 或默认值只会在新的 Lead 会话中生效。若本地插件目录是仓库外的独立副本而不是指向仓库 `bundles/` 的链接，请先把新版本同步到那个副本（或改从仓库 `bundles/` 重新安装），否则只 `git pull` 不会更新运行中的插件。
 
-## 3. 在目标项目中放置工作流规则
+## 3. 在目标项目中放置项目约定（AGENTS.md）
 
-把 [`templates/AGENTS.md`](../templates/AGENTS.md) 复制到目标项目根目录的 `AGENTS.md`，然后提交到目标项目。若目标项目已有 `AGENTS.md`，把其中的 Lead/Worker 规则合并进去，而不是覆盖项目原有构建、测试和代码约定。
+从 preset `1.2.0` 起，**通用 / Lead / Worker 工作流规则随模式 persona 提供**，单一来源是 [`templates/workflow-rules`](../templates/workflow-rules)（`common.md`、`lead.md`、`worker.md`），由 `scripts/render-workflow-personas.mjs` 生成到三个 preset persona。项目根目录的 `AGENTS.md` 只放项目自己的约定。
 
-模板中包含：
+1. 把 [`templates/AGENTS.md`](../templates/AGENTS.md) 复制到目标项目根目录的 `AGENTS.md`，填写项目自己的构建/测试/代码风格/布局/文件所有权等约定，然后提交。
+2. 项目 `AGENTS.md` 只写项目约定，**不要**再抄入 Lead/Worker 职责、Escalation、Worktree/Git、完成报告等工作流契约。它不能定义或授予工作流角色，也不能覆盖系统、开发者、用户指令或系统安全要求；有冲突时遵循更高优先级指令并向 Lead 报告。
+3. 如果目标项目已有旧的 `AGENTS.md`（其中包含旧版工作流规则），先升级 preset 到 `1.2.0` 并加载新会话，再把项目原有约定迁入 [`templates/AGENTS.md`](../templates/AGENTS.md) 的结构并移除工作流职责段落。
 
-- Lead 与 Worker 的职责和被禁止的越界操作；
-- DSH `subagent` 委派、工作树、消息、结构化完成报告和 Agent Teams 使用约定；
-- `workflow_record` 的使用要求和记录位置；
-- Lead CLI 原生 shell（已实测为 Codex）无法写 `.git` 时的 Worker 集成例外；
-- 提示词级别的上下文/Token 目标。
+### 仍在使用 preset 1.1.0 及更早版本
 
-模板中的路径和命令是相对项目的约定；如果目标项目使用不同的工作树布局或测试命令，请在项目中调整并提交。
+旧版 persona 只写了简短角色，期望项目 `AGENTS.md` 提供完整工作流契约。**在 preset 尚未升级前**，请把自动生成的 [`templates/AGENTS.compat.md`](../templates/AGENTS.compat.md) 作为项目 `AGENTS.md`（或与前一步的项目约定合并），不要让项目失去角色规则。该兼容模板与 `1.2.0` persona 来自同一规则源，由生成器同步维护；升级 preset 后应迁移回只含项目约定的 `AGENTS.md`，并建议删除不再需要的兼容契约。
+
+### 规则源、生成与防漂移
+
+工作流规则只修改 [`templates/workflow-rules`](../templates/workflow-rules) 下的三个文件：
+
+- `common.md`：角色判定、通用约束、咨询/升级、Token 软目标、Agent Teams、守卫/台账、工作树/Git、任务分配契约；
+- `lead.md`：Lead 职责（委派、并行规模、审查、返工、集成例外、沟通）；
+- `worker.md`：Worker 职责与结构化完成报告。
+
+修改后运行：
+
+```sh
+node scripts/render-workflow-personas.mjs          # 重新生成 preset persona 与 AGENTS.compat.md
+node scripts/render-workflow-personas.mjs --check  # 检查漂移与 {{ 插值
+```
+
+不要手改 `bundles/dsh-codex-workflow-preset/cordis.patch.yml` 中的 persona 正文：`--check` 会把它与规则源比对。DSH 的 persona prefix 是提示词模板，完整的 `{{...}}` 组会严格解析为已注册提示词变量；规则正文、角色说明或已提交 persona 中出现 `{{` 会被检查拒绝，以免遇到未知/格式错误变量导致提示词组装失败。检查失败时先修正规则源再重新生成。
 
 ## 4. 启动 Lead 会话
 
@@ -234,7 +255,7 @@ Lead 的具体模型/推理强度是**会话模型设置**，不是本仓库的�
 建议用 [`examples/parallel-test`](../examples/parallel-test) 做一次最小闭环：
 
 1. 新建一个测试项目（或临时仓库），把 `examples/parallel-test/fixture/` 下的文件复制到项目的 `workflow-tests/parallel/`。
-2. 把 `templates/AGENTS.md` 放到测试项目根目录并提交。
+2. 把只含项目约定的 `templates/AGENTS.md` 放到测试项目根目录并提交（旧 preset 改用 `templates/AGENTS.compat.md`；规则自身来自已加载的 preset persona）。
 3. 新建 Lead 会话，按上一节配置主控模式（默认验证路径用 Codex 主控模式）。
 4. 使用 [`examples/parallel-test/prompt.md`](../examples/parallel-test/prompt.md) 的示例指令，让三名 Worker 实现三个模块，Lead 独立审查、记录决定、合并并运行 `acceptance_check.py`。
 5. 结果应出现 `ACCEPTANCE_OK`。参考实现和测试位于 `examples/parallel-test/reference/`，仅用于对照，不会自动出现在夹具里。
@@ -243,12 +264,14 @@ Lead 的具体模型/推理强度是**会话模型设置**，不是本仓库的�
 
 - 插件页中 guard 和 preset 都已启用；
 - 新会话模式选择器出现 `Codex 主控模式` / `ACP 主控模式` / `DSH 执行模式`；
+- 仓库内 `node scripts/render-workflow-personas.mjs --check` 通过；
+- 新 Lead/Worker 会话不需要项目 `AGENTS.md` 提供 Lead/Worker 规则也能按工作流规则工作（项目 `AGENTS.md` 只含项目约定）；
 - Lead 可以通过 DSH `subagent` 创建 Worker，Worker 的模型/推理标签为 `DeepSeek V4.1 Flash` / `High`；
 - Worker 可以调用文件、终端、搜索、任务板和消息工具（测试中 Worker 工具有 21 项）；
 - Lead 的 `workflow_record` 可以写入 `.agents/workflow/ledger.jsonl`；
 - Lead/Worker 的 DSH 工具列表中不出现 `ssh_*`、`reading_*`、`create_agent_session`（以及 Worker 不出现 `workflow_record` / `subagent`）。
 
-以上清单来自 Codex Lead + DeepSeek Worker 的实测。Qoder Lead/Worker 仅完成配置级检查和文档/静态验证，尚未在真实安装环境验证 ACP 握手、模型菜单、工具可见性和只读边界；首次使用时请按清单逐项确认。
+以上运行时清单来自 `1.1.0` 及更早版本的 Codex Lead + DeepSeek Worker 实测。`1.2.0` 的规则拆分、生成与 `{{` 检查只做了本地生成/单元验证，**尚未**在运行中的 DSH 上重新加载新版 preset 并新开会话实测 persona 渲染；首次升级时请按清单逐项确认。Qoder Lead/Worker 仅完成配置级检查和文档/静态验证，尚未在真实安装环境验证 ACP 握手、模型菜单、工具可见性和只读边界。
 
 ## 6. 升级、卸载与回退
 
@@ -257,13 +280,18 @@ Lead 的具体模型/推理强度是**会话模型设置**，不是本仓库的�
 ```sh
 cd ~/dsh-codex-workflow
 git pull --ff-only
+node scripts/render-workflow-personas.mjs --check
 ```
 
-然后在 DSH 插件页重新加载/重装两个本地 bundle。修改模式后，**只有新 Lead 会话**使用新模式 revision；旧会话继续使用其启动时的 revision。升级后先跑一次烟雾测试。
+然后在 DSH 插件页重新加载/重装两个本地 bundle，或重启 DSH Host。修改模式后，**只有新 Lead 会话**使用新模式 revision；旧会话继续使用其启动时的 revision。升级后先跑一次烟雾测试。
+
+注意：本地插件若是指向仓库 `bundles/` 的链接，`git pull` 后内容会更新；若插件目录是仓库外的独立副本（profile 的 `package.json` 直接 link 到那个副本目录），需要把仓库 `bundles/dsh-codex-workflow-preset` 和 `bundles/dsh-codex-workflow-guard` 的更新内容同步到已安装目录，或改从仓库 `bundles/` 重新安装，否则运行中的仍是旧副本。
+
+从 `1.1.0` 升到 `1.2.0` 后，模式 persona 已包含完整工作流规则；按第 3 节把项目 `AGENTS.md` 迁移为只含项目约定即可，无需再保留旧版工作流契约。
 
 ### 卸载
 
-在插件页禁用或移除两个本地 bundle。已有会话仍可能保留旧 revision；新的 Lead 会话不会再出现这些模式。确认不需要后，可以删除 `templates/AGENTS.md` 中相应规则或从目标项目回退该文件。
+在插件页禁用或移除两个本地 bundle。已有会话仍可能保留旧 revision；新的 Lead 会话不会再出现这些模式。确认不需要后，可以从目标项目回退项目 `AGENTS.md`（工作流规则在 preset 中，不依赖项目文件承载）。
 
 ### 回退
 
@@ -275,15 +303,17 @@ git pull --ff-only
 | --- | --- |
 | 模式菜单没有 `Codex 主控模式` | 确认 `dsh-codex-workflow-preset` 已安装并启用；重启/重新加载插件；新开会话 |
 | 模型菜单没有 Codex | 检查 ACP 适配器、`codex-acp` 命令路径、Codex 登录和适配器“重新检查”结果 |
-| 模式菜单没有 `ACP 主控模式` | 确认 preset 已是 1.1.0+ 并重新加载；旧会话保留启动时的模式 revision，需新开会话 |
+| 模式菜单没有 `ACP 主控模式` | 确认 preset 已是 1.1.0+（当前 1.2.0）并重新加载；旧会话保留启动时的模式 revision，需新开会话 |
+| 新会话没有按完整工作流规则工作，或仍提示去 `AGENTS.md` 找角色规则 | 确认已加载 `1.2.0` preset 并新建 Lead 会话；项目 `AGENTS.md` 只写项目约定。若仍在使用 ≤1.1.0 的 preset，用 `templates/AGENTS.compat.md` 作兼容模板，或者先升级 preset 并重载 |
+| persona 出现 `{{` 或提示词组装报变量/插值错误 | DSH persona prefix 会严格解析 `{{...}}`；运行 `node scripts/render-workflow-personas.mjs --check`，修正 `templates/workflow-rules` 源文本中的 `{{` 后重新生成。不要手改 `cordis.patch.yml` 的 persona 正文 |
 | 模型菜单没有 Qoder / `acp-qoder` | 检查 Qoder CLI 安装、`qoder login`（或环境变量）、适配器 `qoder` profile 的 `command`/`args: ["--acp"]` 和“重新检查”结果；用 `qoder --list-models` 确认账号有可用模型 |
 | Qoder Worker 报模型不可用 | 确认 `allowedModels` 中是 Qoder 实际公布的模型 id（由 `scripts/render-qoder-subagent-settings.mjs --model <id>` 生成），不是 `dsh-acp:current-config`；先用 `list_subagent_models` 核对 |
 | `opencode-go / deepseek-v4.1-flash` 请求失败 | 先验证 Provider 授权与模型可用；检查 API 环境变量/登录；如 Provider ID 不同，修改 preset 的 `agentOptions` 和模型选择设置 |
 | Lead 提示某个宿主工具不可用 | 检查 `codex-workflow-guard`；它按 `HOST_TOOL_DENY` 隐藏 ssh/reading/create_agent_session。若任务确实需要这些工具，可在源文件中调整名单并重新加载，或改用普通模式 |
 | Worker 的工具不足以完成任务 | 查看 Worker 会话的工具列表；Worker 应有文件、bash、搜索、任务/消息工具。需要宿主工具时，按角色调整 guard 的拒绝名单 |
-| Worker 默认不是 High | 确认新 Lead 会话使用了 v1.0.4+（当前 1.1.0）模式包。测试环境中 Worker 请求配置为 `reasoningEffort: high`；如果 Lead 显式传了其他字段，可能覆盖默认值 |
+| Worker 默认不是 High | 确认新 Lead 会话使用了 v1.0.4+（当前 1.2.0）模式包。测试环境中 Worker 请求配置为 `reasoningEffort: high`；如果 Lead 显式传了其他字段，可能覆盖默认值 |
 | `workflow_record` 不存在 | 确认 guard 插件已启用且当前模式/会话是新 revision；Worker 和非工作流模式本来不应看到该工具 |
-| Lead 无法直接 `git merge` | Codex 原生 shell 可能无法写 `.git`；按 AGENTS.md 的集成例外，让 Lead 明确授权可信 DSH Worker 执行本地合并，再由 Lead 复核 |
+| Lead 无法直接 `git merge` | Codex 原生 shell 可能无法写 `.git`；按工作流规则（preset persona）的集成例外，让 Lead 明确授权可信 DSH Worker 执行本地合并，再由 Lead 复核 |
 | Agent Teams 中不能自定义任务 ID | 任务 ID 由 `team_task_create` 生成（`task-1` 等）；BOARD-xx 只能写在 subject。使用返回的真实 ID |
 | Agent Teams 没有 `REVIEW`/`ACCEPTED` | 原生任务状态只有 `pending`/`in_progress`/`completed`；Lead 的审查/接受结论写入 `workflow_record` 台账 |
 | 切换模式后报 `ACP_CONFIG_UNSUPPORTED` | 多半是先前在标准模式中预选了 Codex ACP 的 Agent access mode。新建会话，先选 DSH 模式再选 ACP 模型；不要在切换前预选 ACP 模式 |
@@ -297,6 +327,10 @@ git pull --ff-only
 - Qoder ACP Agent 配置：[`config-snippets/acp-qoder-agent.example.yml`](../config-snippets/acp-qoder-agent.example.yml)
 - DeepSeek/OpenCode Go Provider：[`config-snippets/opencode-go-provider.example.yml`](../config-snippets/opencode-go-provider.example.yml)
 - 子智能体模型选择设置：[`config-snippets/subagent-model-settings.example.yml`](../config-snippets/subagent-model-settings.example.yml)
+- 工作流规则单一来源：[`templates/workflow-rules`](../templates/workflow-rules)
+- 项目约定模板：[`templates/AGENTS.md`](../templates/AGENTS.md)
+- 旧版 preset 兼容模板：[`templates/AGENTS.compat.md`](../templates/AGENTS.compat.md)
+- 工作流规则/persona 生成器：[`scripts/render-workflow-personas.mjs`](../scripts/render-workflow-personas.mjs)
 - Qoder 子智能体路由生成器：[`scripts/render-qoder-subagent-settings.mjs`](../scripts/render-qoder-subagent-settings.mjs)
 - Qoder 接入指南：[`qoder-guide.md`](qoder-guide.md)
 - 守卫插件说明：[`bundles/dsh-codex-workflow-guard/docs/DETAIL.md`](../bundles/dsh-codex-workflow-guard/docs/DETAIL.md)

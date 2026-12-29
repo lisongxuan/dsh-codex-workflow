@@ -9,7 +9,7 @@
 - DSH：提供 Agent Preset、工具注册表、工作树、子代理消息/完成通知、Agent Teams 和持久会话。
 - ACP 适配器：让 Codex 或 Qoder CLI 等 ACP 客户端通过 DSH 的工具桥参与同一个工程工作区。
 
-设计上不新增独立的 Python 控制面，也不另起一套模型 API。流程由 DSH 原生能力、三个菜单模式和少量项目规则组成。
+设计上不新增独立的 Python 控制面，也不另起一套模型 API。流程由 DSH 原生能力、三个菜单模式（其 persona 由单一规则来源生成）和只含项目约定的 `AGENTS.md` 组成。
 
 ## 组件
 
@@ -36,6 +36,25 @@ flowchart LR
 | `acp-dsh-lead` | ACP 主控模式 | Lead（Qoder CLI 等 ACP 客户端） | 与 `codex-dsh-lead` 相同的 DSH 工具边界 |
 | `dsh-worker` | DSH 执行模式 | Worker | 文件读写/编辑、bash/pwsh（按平台）、搜索、后台 job、todo、`send_message`、`list_agents`、`wait_agent`；Team 开启时加 `team_task_*` |
 
+三个模式的 `persona.config.prefix` 不是手写正文，而是由 [`templates/workflow-rules`](../templates/workflow-rules) 的单一来源生成：
+
+```text
+codex-dsh-lead = LEAD 角色说明 + lead.md        + common.md
+acp-dsh-lead   = ACP Lead 角色说明 + lead.md    + common.md
+dsh-worker     = WORKER 角色说明 + worker.md    + common.md
+```
+
+生成与检查命令：
+
+```sh
+node scripts/render-workflow-personas.mjs          # 更新 persona 与兼容模板
+node scripts/render-workflow-personas.mjs --check  # 防漂移 + {{ 插值检查
+```
+
+脚本只替换 `cordis.patch.yml` 中各 `persona.config.prefix` 块，并重新生成 [`templates/AGENTS.compat.md`](../templates/AGENTS.compat.md)。`--check` 在规则源或已提交的 persona 与规则源不一致时返回非零，同时检查 `{{`：DSH 的 persona prefix 是模板，完整的 `{{...}}` 组会严格解析为已注册的提示词变量，未知、无值或格式错误的组会让提示词组装失败，因此工作流规则正文和生成的 persona 都不允许出现 `{{`。
+
+`templates/AGENTS.md` 仅是项目约定模板（构建、测试、布局、代码风格、文件所有权等），不包含 Lead/Worker 工作流规则，也不能覆盖系统、开发者、用户指令或系统安全要求。仍在使用 preset 1.1.0 及更早版本的项目，可用自动生成的 [`templates/AGENTS.compat.md`](../templates/AGENTS.compat.md) 作为临时兼容模板；升级 preset 后应迁移回仅含项目约定的 `AGENTS.md`。
+
 Lead 模式通过 `tool-subagent` 使用 `spawn` provider，默认子预设是 `dsh-worker`。当前默认子代理模型配置：
 
 ```yaml
@@ -58,7 +77,7 @@ Lead 自身使用哪个 ACP 模型以及什么推理强度，是该会话的模�
 1. 在 Agent 创建、模式切换和插件加载时，对指定 preset 应用 `ctx.tools.restrict({ deny: [...] })`。
 2. 注册 Lead-only 工具 `workflow_record`，把审查/验收记录追加到工作区的 `.agents/workflow/ledger.jsonl`。
 
-当前边界（`dsh-codex-workflow-guard` 1.1.0）：
+当前边界（`dsh-codex-workflow-guard` 1.1.0；`dsh-codex-workflow-preset` 1.2.0）：
 
 - `codex-dsh-lead`、`acp-dsh-lead`：隐藏 `ssh_*`、`reading_*`、`create_agent_session`。
 - `dsh-worker`：隐藏上述宿主工具，以及 `workflow_record`。
@@ -112,16 +131,18 @@ Worker 写代码时在独立工作树中工作，分支名通常与工作树名�
 
 ## 为什么不使用内置“聊天模式”
 
-DSH 的内置聊天模式不能读写文件或执行命令，不足以承载“Lead 与 Worker 协同完成代码”的工作流。本方案使用 Agent Preset（模式）承载角色和工具边界，用 `AGENTS.md` 承载行为规则。
+DSH 的内置聊天模式不能读写文件或执行命令，不足以承载“Lead 与 Worker 协同完成代码”的工作流。本方案使用 Agent Preset（模式）承载角色、工具边界和完整工作流行为规则，项目 `AGENTS.md` 只承载项目约定。
 
 ## Token 与上下文
 
-`AGENTS.md` 提供提示词级的软目标，例如 Lead 任务分配 300–800 tokens、Worker 完成报告 200–500 tokens 等。没有程序化 token 预算或强制截断；实际成本仍取决于模型、任务规模和会话长度。
+`templates/workflow-rules`（生成到各 persona）提供提示词级的软目标，例如 Lead 任务分配 300–800 tokens、Worker 完成报告 200–500 tokens 等。没有程序化 token 预算或强制截断；实际成本仍取决于模型、任务规模和会话长度。项目 `AGENTS.md` 仅补充项目约定，不重复工作流契约。
 
 ## 设计边界
 
 - Worktree 集成和 Agent Teams 的行为以 DSH `0.3.0-rc.2` 为准。
 - `workflow_record` 是 Lead 主动调用的记录动作，不是自动审计；Lead 必须用它记录关键决定。
 - 守卫只能减少 DSH 工具的可见范围，不能阻止 Codex 或 Qoder CLI 用其自带 shell/文件工具执行操作，也不能替代系统级沙箱。
+- 项目 `AGENTS.md` 只是项目约定，不能覆盖系统、开发者、用户指令或系统安全要求，也不能授予或收回工作流角色权限。
+- 1.2.0 的 persona 生成结果已做 YAML/规则/插值静态检查，但未在运行中的 DSH 上重新加载插件做新会话实测；升级后需重跑运行时验证。
 - 跨 Host 重启的会话恢复、真实大型项目和长期运行没有在目标测试中验证。
 - Qoder CLI 仅完成配置级支持和文档/静态检查；本仓库未在安装 Qoder CLI 的环境实测 ACP 握手、工具可见性或完整工作流，见 [`verification.md`](verification.md)。

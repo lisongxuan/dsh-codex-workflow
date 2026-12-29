@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-codex-workflow-preset",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Agent presets for the Codex or ACP CLI lead + DeepSeek worker workflow in DeepSeek Harness.",

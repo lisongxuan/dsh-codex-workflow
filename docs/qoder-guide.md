@@ -45,6 +45,8 @@ Qoder 会在 ACP 会话中公布当前账号启用的模型（`configOptions.mod
 
 `ACP 主控模式` 对 DSH 工具的限制与 `Codex 主控模式` 相同，包含 `workflow_record` 和 Agent Teams 工具。但 Qoder 自带的文件、shell 和内部子代理不经过 DSH 工具注册表，不受 guard 控制。Qoder ACP 公布的权限模式是 Default / Accept Edits / Auto / Don't Ask / Bypass Permissions，**没有只读/Plan 模式**；`--permission-mode plan` 是 Qoder CLI 的遗留选项，不等于 ACP 只读模式。因此 Lead 的“只读”是角色规则、Qoder 侧工具限制和 DSH 工具边界的组合，不是硬沙箱。
 
+从 preset `1.2.0` 起，`ACP 主控模式` 的 persona 已内置由 `templates/workflow-rules` 生成的完整工作流规则；项目 `AGENTS.md` 只需写项目自己的约定。仍在使用 `1.1.0` 时，请把 `templates/AGENTS.compat.md` 作为兼容模板，升级后迁移。
+
 ## 作为 Worker（子代理）
 
 Worker 默认仍使用 `opencode-go / deepseek-v4.1-flash`。要让 Worker 使用 Qoder CLI：
@@ -81,7 +83,7 @@ Qoder 在 ACP 下会把需要确认的操作通过 `session/request_permission` 
 - 官方文档：<https://docs.qoder.com/zh/cli/acp>、installation、authentication、cli-reference、model、subagent、permissions、mcp-servers。
 - 静态检查 npm 包 `@qoder-ai/qodercli@1.2.7`（调研时的 `latest`）；粗略检查过 `1.1.112`，完整核查以 `1.2.7` 为准。`1.1.112` 是 `@zaimokuza/dsh-acp-adapter@0.3.0-rc.2.2` 内置 Agent 目录快照中的 Qoder 条目版本，只是安装元数据；两者是同一个包，**都没有安装或运行过**。
 - 适配器版本是另一件事：本仓库测试环境使用 `@zaimokuza/dsh-acp-adapter@0.3.0-rc.2.2`。适配器可能把 Qoder 版本与目录快照比较并显示版本不同，但这不阻断使用，也不代表已验证通过。
-- 本仓库实际运行的是配置/单元测试：`node --test tests/guard.test.mjs tests/dsh-route.test.mjs`（9 项通过）和 `python3 -m unittest discover -s tests -p 'test_*.py' -v`（13 项通过）。覆盖 profile 到 `acp-qoder` 的映射、`allowedModels`/生成器（含 YAML 歧义模型 id 保持字符串）、双 Lead 守卫、`acp` 路由下显式模型清除默认推理强度等。
+- 本仓库实际运行的是配置/单元测试：`node scripts/render-workflow-personas.mjs --check`（通过）、`node --test tests/guard.test.mjs tests/dsh-route.test.mjs tests/persona-generation.test.mjs`（16 项通过）和 `python3 -m unittest discover -s tests -p 'test_*.py' -v`（20 项通过）。覆盖规则单一来源生成三个 persona、`--check` 漂移检测与 `{{` 插值拒绝、项目 `AGENTS.md` 仅项目约定、profile 到 `acp-qoder` 的映射、`allowedModels`/生成器（含 YAML 歧义模型 id 保持字符串）、双 Lead 守卫、`acp` 路由下显式模型清除默认推理强度等。这些是静态/单元检查，不是运行中 DSH 的会话或插件重载实测。
 - **未做**：安装 Qoder、登录、付费任务、`qoder --acp` 握手、DSH 模型菜单、Qoder 工具可见性、Qoder Lead 调用 DSH `subagent`、Qoder Worker 端到端、后台权限、`--tools`/`--agent`/`--permission-mode` 在 ACP 下的效果、只读边界。
 
 首次在真实环境使用时，请依次确认：`qoder --version` 和 `qoder --list-models` 正常；适配器“重新检查”能连接；新会话先选 `ACP 主控模式` 再选 `acp-qoder` 的真实模型；DSH 工具表包含 `workflow_record` 且隐藏宿主工具；Qoder Worker 能通过 `subagent` 执行；无人值守场景的权限确认符合预期。
@@ -91,7 +93,7 @@ Qoder 在 ACP 下会把需要确认的操作通过 `session/request_permission` 
 | 现象 | 检查与处理 |
 | --- | --- |
 | 模型菜单没有 Qoder / `acp-qoder` | 检查安装、`qoder login`（或环境变量）、profile 的 `command` 绝对路径和 `args: ["--acp"]`、适配器“重新检查”结果；用 `qoder --list-models` 确认账号有可用模型 |
-| 模式菜单没有 `ACP 主控模式` | 确认 preset 是 1.1.0+ 并重新加载；旧会话保留启动时的 revision，需新开会话 |
+| 模式菜单没有 `ACP 主控模式` | 确认 preset 是 1.1.0+（当前 1.2.0）并重新加载；旧会话保留启动时的 revision，需新开会话 |
 | Qoder Worker 报模型不可用 | `allowedModels` 中必须是实际模型 key（由生成器按真实 key 生成）；先用 `list_subagent_models` 核对 |
 | 后台 Worker 卡在确认或被拒绝 | 是 Qoder 权限询问与后台成员无法应答导致；按“无人值守 Worker 的权限”在 Qoder 侧配置，并确认可信目录 |
 | 更换 Qoder 模型不生效 | 换模型需新建会话；不要在旧会话里依赖原地切模 |
