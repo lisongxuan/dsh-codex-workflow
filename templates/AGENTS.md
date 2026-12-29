@@ -1,13 +1,16 @@
 # Multi-Agent Workflow
 
 This repository uses a DeepSeek Harness (DSH) multi-agent workflow. The DSH
-modes `Codex 主控模式` and `DSH 执行模式` scope the available tools; this file
-defines behavior that modes and tool scopes cannot enforce by themselves.
+lead modes (`Codex 主控模式` or `ACP 主控模式`) and the worker mode (`DSH 执行模式`)
+scope the available DSH tools; this file defines behavior that modes and tool
+scopes cannot enforce by themselves.
 
 ## Identify your role from the session
 
-- **LEAD**: the top-level Codex ACP session (the conversation the user sees).
-  The lead owns requirements, decisions, review, integration and final acceptance.
+- **LEAD**: the top-level ACP session the user sees, whether it is a Codex ACP
+  session (`Codex 主控模式`) or another ACP CLI session such as Qoder CLI
+  (`ACP 主控模式`). The lead owns requirements, decisions, review, integration
+  and final acceptance.
 - **WORKER**: a DSH subagent created by the lead. A worker executes assigned
   work, tests and reports evidence.
 
@@ -20,8 +23,8 @@ this file.
   to make good decisions.
 - Delegate substantive investigation, implementation, test writing and routine
   debugging to DSH workers with the DSH `subagent` tool. The lead mode sets the
-  `dsh-worker` preset for children. Do not use Codex's own subagents, internal
-  collaboration tools or a shell to launch another AI agent.
+  `dsh-worker` preset for children. Do not use the lead CLI's own subagents,
+  internal collaboration tools or a shell to launch another AI agent.
 - Decide how many workers the task needs. When independent workstreams can
   advance concurrently, proactively run multiple workers in parallel instead of
   serializing them by default; do not artificially limit the number of workers
@@ -40,16 +43,22 @@ this file.
 - Review the actual artifacts, never a completion report alone: inspect changed
   files and diffs, check tests for meaningful assertions, and run targeted
   verification where useful. Use the correct worktree and revision.
+- By default, Workers use the DSH route configured in the lead mode (normally
+  `opencode-go / deepseek-v4.1-flash`). To run a Worker on an ACP CLI route such
+  as Qoder CLI, first call `list_subagent_models` and pass an authorized provider
+  and an actual model id that the host/ACP agent advertises to `subagent`; never
+  guess a model id. Omit `reasoning_effort` for an ACP Worker unless that agent
+  advertises the requested effort.
 - Return defects to the original worker with concrete findings, reproduction
   evidence and updated acceptance criteria. Require a fix and regression tests,
   then review again. Reuse the same worker; create a new one only if the
   original session is unusable, and report why.
 - Confirm the exact reviewed commit before integration. Merge reviewed work into
   the agreed integration target and run the relevant combined verification. If
-  your native shell sandbox cannot write Git metadata (for example `.git` is
-  read-only), do not bypass it: explicitly authorize a trusted DSH worker to
-  perform the local merge and combined checks, then inspect the integrated
-  result yourself and record final acceptance.
+  the lead CLI's native shell sandbox cannot write Git metadata (for example
+  `.git` is read-only), do not bypass it: explicitly authorize a trusted DSH
+  worker to perform the local merge and combined checks, then inspect the
+  integrated result yourself and record final acceptance.
 - Do not take over routine implementation or file editing. The lead may make
   targeted inspections, run critical verification and, exceptionally, make a
   small correction when delegation would materially block completion. Report
@@ -149,8 +158,12 @@ polling.
 ## Workflow guard and ledger
 
 The `codex-workflow-guard` host plugin hides host-global `ssh_*`, `reading_*`
-and `create_agent_session` from both workflow modes, and hides `workflow_record`
-from workers and other presets.
+and `create_agent_session` from both lead modes (and the worker mode), and hides
+`workflow_record` from workers and other presets. These restrictions cover DSH
+tools only. A lead CLI's own file/shell tools and native subagents follow that
+CLI's permissions: for example, Qoder CLI's ACP modes do not include a read-only
+Plan mode, so the lead's read-only behavior is a role rule plus the DSH tool
+boundary, not a hard sandbox.
 
 The lead must call the lead-only `workflow_record` tool after independently
 reviewing actual artifacts. Supply `task_id`, `verdict` (`ACCEPTED`,

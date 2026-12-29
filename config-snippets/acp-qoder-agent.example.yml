@@ -1,0 +1,35 @@
+# Reference fragment for adding Qoder CLI as an ACP agent in the DSH ACP adapter.
+# Merge agents.qoder into the existing dsh-acp-adapter entry; keep other
+# configured ACP agents (for example codex-acp) unchanged.
+#
+# Qoder CLI's ACP entry point is `qoder --acp` over stdio. Install Qoder CLI
+# on the DSH host and sign in with `qoder login`; the ACP adapter reuses that
+# login. Use the absolute path of the qoder executable on the DSH host.
+#
+# Login can also be supplied through QODER_PERSONAL_ACCESS_TOKEN or
+# QODER_SERVICE_ACCOUNT_KEY in the environment, but never commit credentials
+# here. The profile id `qoder` registers the DSH provider route `acp-qoder`.
+#
+# Permission notes (verify against your Qoder CLI version before relying on them):
+# - Qoder sends ACP permission requests to its client. A background DSH member
+#   may not be able to answer human-in-the-loop prompts, so an unattended Qoder
+#   worker needs Qoder-side permission configuration for the operations it
+#   should perform (for example --permission-mode auto, or explicit allow rules).
+#   Non-default Qoder permission modes only take effect in a trusted directory.
+# - Qoder ACP modes do not provide a read-only Plan mode. To restrict a Qoder
+#   lead's native tools, use Qoder's own settings, for example a --tools
+#   allowlist such as Read,Grep,Glob. Such flags restrict Qoder built-in tools;
+#   DSH MCP tools remain governed by the DSH workflow guard. Their behavior
+#   under --acp is not verified by this repository.
+- id: dsh-acp-adapter
+  name: '@zaimokuza/dsh-acp-adapter'
+  config:
+    agents:
+      qoder:
+        name: Qoder CLI
+        command: /absolute/path/to/qoder
+        env: {}
+        loginHint: qoder login
+        catalogId: qoder
+        args:
+          - --acp

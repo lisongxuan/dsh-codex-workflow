@@ -1,4 +1,4 @@
-# DSH Codex × DeepSeek Multi-Agent Workflow
+# DSH Codex / Qoder × DeepSeek Multi-Agent Workflow
 
 [中文](README.md) | English
 
@@ -6,14 +6,14 @@
 
 I need an AI development environment I can access remotely from a browser, using DSH and Codex in the same workspace. This workflow is built for that need.
 
-This setup lets **Codex** act as the Lead and **DeepSeek** act as the Worker on development tasks inside [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH):
+This setup lets **Codex** or **Qoder CLI** act as the Lead and **DeepSeek** act as the Worker on development tasks inside [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH). The default and tested path is Codex Lead + DeepSeek Worker; Qoder CLI can act as Lead or Worker and is currently config-level support, without a real ACP handshake test (see [Versions and verification scope](#versions-and-verification-scope)).
 
 - **Lead**: understands the goal, splits the work, inspects code, reviews results, integrates and gives final acceptance.
 - **Worker**: writes code, runs tests and commits changes in a separate worktree.
 - **DSH**: provides agent modes, subagents, worktrees, the Agent Teams board and session permissions.
-- **Codex ACP adapter**: connects the Codex session to the DSH workspace.
+- **ACP adapter**: connects the Codex or Qoder CLI session to the DSH workspace.
 
-It builds on DSH's native capabilities and consists of two local DSH plugins, one project rules file and a few reference configs; DSH, Codex, the ACP adapter and model credentials come from your local environment.
+It builds on DSH's native capabilities and consists of two local DSH plugins, one project rules file, a few reference configs and a route generator script; DSH, Codex/Qoder CLI, the ACP adapter and model credentials come from your local environment.
 
 > The detailed docs under `docs/` are in Chinese.
 
@@ -30,7 +30,7 @@ It builds on DSH's native capabilities and consists of two local DSH plugins, on
 
 ```mermaid
 flowchart LR
-  U["User"] --> L["Codex Lead<br/>Codex ACP session · Codex 主控模式"]
+  U["User"] --> L["Codex / Qoder Lead<br/>ACP session · lead mode"]
   L -->|"DSH subagent"| W["DeepSeek Worker<br/>DSH 执行模式"]
   W -->|"Implement, test, commit in a separate worktree"| G["Git repository"]
   L -->|"Review, integrate, combined verification"| G
@@ -45,20 +45,20 @@ flowchart LR
 
 The parts map to the implementation:
 
-- **Modes: `dsh-codex-workflow-preset`**: provides two agent modes. `codex-dsh-lead` (shown as **Codex 主控模式**) is for the Lead, and `dsh-worker` (**DSH 执行模式**) is for Workers; when the Lead creates a Worker with `subagent`, it uses the latter by default.
-- **Guard: `dsh-codex-workflow-guard`**: scopes DSH tools by role and gives the Lead `workflow_record` for writing review and acceptance decisions to `.agents/workflow/ledger.jsonl`.
+- **Modes: `dsh-codex-workflow-preset`**: provides three agent modes. `codex-dsh-lead` (**Codex 主控模式**) is for a Codex Lead; `acp-dsh-lead` (**ACP 主控模式**) is for an ACP CLI Lead such as Qoder CLI, with the same DSH tool boundary; `dsh-worker` (**DSH 执行模式**) is for Workers. When the Lead creates a Worker with `subagent`, it uses the worker mode by default.
+- **Guard: `dsh-codex-workflow-guard`**: scopes DSH tools by role and gives both Lead modes `workflow_record` for writing review and acceptance decisions to `.agents/workflow/ledger.jsonl`.
 - **Rules: `templates/AGENTS.md`**: copy it to the target project root; it defines how Lead and Workers divide work, communicate, commit and accept results.
 - **Agent Teams**: the built-in DSH task board for tasks, dependencies and owners; the Lead records review decisions with `workflow_record`.
 - **Worktrees**: provided by DSH's experimental "变更请求与工作树" plugin; Workers develop in separate worktrees, and the Lead reviews and integrates by branch and commit.
 
-The Lead's model and reasoning effort come from the session's model settings.
+The Lead's model and reasoning effort come from the session's model settings. Codex and Qoder CLI both connect through the ACP adapter; Qoder's provider route is `acp-qoder`, and its model ids come from the DSH model picker or `qoder --list-models`, not from hard-coded values in this repository.
 
 ## How a task runs
 
 ```mermaid
 sequenceDiagram
   actor U as User
-  participant L as Codex Lead
+  participant L as Codex / Qoder Lead
   participant W as DeepSeek Worker
   participant G as Git repository
   U->>L: Goal and acceptance criteria
@@ -92,29 +92,32 @@ Key points:
 
 | Path | Contents |
 | --- | --- |
-| [`bundles/dsh-codex-workflow-preset`](bundles/dsh-codex-workflow-preset) | Two agent modes: `Codex 主控模式` and `DSH 执行模式` |
-| [`bundles/dsh-codex-workflow-guard`](bundles/dsh-codex-workflow-guard) | Host plugin: role-based tool scoping + `workflow_record` for the Lead |
+| [`bundles/dsh-codex-workflow-preset`](bundles/dsh-codex-workflow-preset) | Three agent modes: `Codex 主控模式`, `ACP 主控模式` and `DSH 执行模式` |
+| [`bundles/dsh-codex-workflow-guard`](bundles/dsh-codex-workflow-guard) | Host plugin: role-based tool scoping + `workflow_record` for both Lead modes |
 | [`bundles/dsh-codex-workflow-guard/docs/DETAIL.md`](bundles/dsh-codex-workflow-guard/docs/DETAIL.md) | Details of the guard plugin |
 | [`templates/AGENTS.md`](templates/AGENTS.md) | Role rules to copy into the target project root |
-| [`config-snippets`](config-snippets) | Reference snippets for the ACP agent, `opencode-go` provider and subagent model settings |
+| [`config-snippets`](config-snippets) | Reference snippets for Codex/Qoder ACP agents, the `opencode-go` provider and subagent model settings |
+| [`scripts/render-qoder-subagent-settings.mjs`](scripts/render-qoder-subagent-settings.mjs) | Generates the `allowedModels` fragment from a real Qoder model id |
 | [`examples/parallel-test`](examples/parallel-test) | Smoke-test fixture for three Workers building and integrating in parallel |
 | [`docs/import-guide.md`](docs/import-guide.md) | Detailed import steps and troubleshooting |
+| [`docs/qoder-guide.md`](docs/qoder-guide.md) | Qoder CLI setup, login, models, permissions and verification scope (Chinese) |
 | [`docs/architecture.md`](docs/architecture.md) | Architecture and design notes |
 | [`docs/operations.md`](docs/operations.md) | Daily use, rework, integration and troubleshooting |
 | [`docs/verification.md`](docs/verification.md) | Test records and known limitations |
 
-## Tested environment
+## Versions and verification scope
 
-| Component | Tested version |
+| Component | Version / verification status |
 | --- | --- |
 | DeepSeek Harness | `0.3.0-rc.2` (Web profile) |
 | ACP adapter | `@zaimokuza/dsh-acp-adapter@0.3.0-rc.2.2` |
 | Codex ACP | `@agentclientprotocol/codex-acp@2.16.0` (bundles Codex CLI `0.177.4`) |
 | Codex login | ChatGPT login |
+| Qoder CLI | Config-level support (not installed/tested): static check of `@qoder-ai/qodercli@1.2.7`; adapter catalog snapshot lists `1.1.112` |
 | Worker model | `opencode-go / deepseek-v4.1-flash` |
 | Worker default reasoning effort | `high` |
-| `dsh-codex-workflow-preset` | `1.0.4` |
-| `dsh-codex-workflow-guard` | `1.0.0` |
+| `dsh-codex-workflow-preset` | `1.1.0` |
+| `dsh-codex-workflow-guard` | `1.1.0` |
 
 ## Quick start
 
@@ -127,12 +130,18 @@ Full steps, commands and a checklist are in [`docs/import-guide.md`](docs/import
 5. Create a new session: choose **Codex 主控模式** first, then a Codex model; enable Agent Teams for the smoke test. Workers default to DeepSeek V4.1 Flash + High.
 6. Follow [`examples/parallel-test`](examples/parallel-test/README.md) to run a smoke test; expect `ACCEPTANCE_OK`.
 
-> **Switching order**: pick the DSH mode first, then the Codex model. Preselecting the Codex ACP Agent access mode in standard mode and then switching to a custom DSH mode can produce `ACP_CONFIG_UNSUPPORTED`.
+### Optional: use Qoder CLI
+
+Install Qoder CLI, run `qoder login`, and add a `qoder` profile to the ACP adapter (`args: ["--acp"]`). **As Lead**: pick **ACP 主控模式** first in a new session, then a Qoder model advertised under `acp-qoder`. **As Worker**: generate the `allowedModels` fragment with `scripts/render-qoder-subagent-settings.mjs --model <real-model-key>`, then have the Lead pass `provider: acp-qoder` and the model explicitly to `subagent`.
+
+Setup, login, model discovery, background permissions and verification scope are consolidated in [`docs/qoder-guide.md`](docs/qoder-guide.md) (Chinese).
+
+> **Switching order**: pick the DSH mode first, then the ACP model (Codex or Qoder). Preselecting the Codex ACP Agent access mode in standard mode and then switching to a custom DSH mode can produce `ACP_CONFIG_UNSUPPORTED`.
 
 ## Limitations and notes
 
-- **The guard's scope is DSH tools.** Codex's own shell, file tools and native subagents follow Codex's own permissions; new Host tools need to be added to the deny list manually.
-- **Versions and the provider depend on the environment.** The default is `opencode-go / deepseek-v4.1-flash`; other versions or names need matching adjustments. See [`docs/verification.md`](docs/verification.md) for test records and known limitations.
+- **The guard's scope is DSH tools.** Codex/Qoder CLI's own shell, file tools and native subagents follow that CLI's own permissions; new Host tools need to be added to the deny list manually. See the [Qoder guide](docs/qoder-guide.md) for Qoder's read-only and permission boundaries.
+- **Versions, provider and models depend on the environment.** The default is `opencode-go / deepseek-v4.1-flash`; other versions or names need matching adjustments. Qoder model keys vary by account, so pick from the actual model list. See [`docs/verification.md`](docs/verification.md) for test records and known limitations.
 - **Permissions and credentials are yours to manage.** Set permissions to match your risk model; keep API keys, login files and other credentials on your machine.
 
 ## Reference projects
@@ -141,6 +150,7 @@ Full steps, commands and a checklist are in [`docs/import-guide.md`](docs/import
 - DSH ACP Adapter: <https://github.com/zaimokuza-yoshiteru/dsh-acp-adapter>
 - Codex ACP: <https://www.npmjs.com/package/@agentclientprotocol/codex-acp>
 - OpenAI Codex: <https://github.com/openai/codex>
+- Qoder CLI: <https://docs.qoder.com/zh/cli/acp>
 
 ## License
 

@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-codex-workflow-guard",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Restricts host-only tools for the Codex workflow presets and persists review decisions in a project ledger.",
+  "description": "Restricts host-only tools for the workflow presets and persists review decisions in a project ledger.",
   "main": "./index.js",
   "exports": {
     ".": "./index.js",

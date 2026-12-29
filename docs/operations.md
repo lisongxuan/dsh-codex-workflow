@@ -5,16 +5,18 @@
 ## 会话准备
 
 1. 在目标项目的 DSH 工作区新建会话。
-2. 先在输入框的模式选择器中选择 **Codex 主控模式**。
+2. 先在输入框的模式选择器中选择主控模式：
+   - Codex 主代理：**Codex 主控模式**；
+   - Qoder CLI 等 ACP CLI 主代理：**ACP 主控模式**。
 3. 设置 DSH 访问模式/权限。测试环境使用“完全权限”，以允许 Worker 自动写文件、运行命令。
-4. 在模型菜单中选择 **Codex ACP / Codex** 及可用模型。Lead 的推理强度也是这里的会话模型设置的一部分。
+4. 在模型菜单中选择已接入的 ACP 模型：Codex 会话选 Codex ACP 的模型；Qoder 会话选 `acp-qoder` 下 Qoder 公布的模型（可从 DSH 模型选择器或 `qoder --list-models` 查看真实 id）。Lead 的推理强度也是这里的会话模型设置的一部分。Qoder 的 DSH 适配器不支持在同一配置内原地切模，换模型需要新会话。
 5. 如果需要共享任务板，在模型菜单开启 **Agent Teams**。
 
-**不要**在标准模式下先选 Codex ACP 的 Agent access mode，再切换成自定义 DSH 模式。这个顺序在测试中曾造成失效预选，首个请求报 `ACP_CONFIG_UNSUPPORTED`。先选 DSH 模式，再选 Codex 模型。
+**不要**在标准模式下先选 ACP 的 Agent access mode，再切换成自定义 DSH 模式。这个顺序在 Codex ACP 测试中曾造成失效预选，首个请求报 `ACP_CONFIG_UNSUPPORTED`。先选 DSH 模式，再选 ACP 模型。Qoder ACP 原生工具与权限由 Qoder 自己管理，DSH 模式不会把它们变成只读；需要严格只读时，用 Qoder 自己的工具白名单/权限规则约束。
 
 ## Worker 的默认模型与推理强度
 
-`Codex 主控模式` 创建 Worker 时默认使用：
+两个 Lead 模式（`Codex 主控模式` 和 `ACP 主控模式`）创建 Worker 时默认使用：
 
 ```text
 provider: opencode-go
@@ -27,6 +29,10 @@ Lead 的 `subagent` 工具仍暴露 `provider`、`model`、`reasoning_effort` �
 当前 persona 和 `AGENTS.md` 不要求 Lead 为 Worker 指定某种推理强度。这意味着默认是 high，但 Lead 仍有显式覆盖能力。若要强制某一个强度，需要在模式/插件或工具守卫层另外实现。
 
 如果要更换 Provider 或模型，编辑 [`../bundles/dsh-codex-workflow-preset/cordis.patch.yml`](../bundles/dsh-codex-workflow-preset/cordis.patch.yml) 的 Lead `tool-subagent.config.agentOptions`，重新安装 preset bundle，并新建 Lead 会话。
+
+## 让 Worker 使用 Qoder CLI（可选）
+
+Worker 默认仍在 DeepSeek 路由（`opencode-go / deepseek-v4.1-flash`）上。若要让某个 Worker 使用 Qoder CLI，按 [`qoder-guide.md`](qoder-guide.md) 的“作为 Worker”一节操作：用真实模型 key 生成并合并 `allowedModels`，再由 Lead 通过 `subagent` 显式指定 `provider: acp-qoder` 和模型。模型选择、`reasoning_effort` 与后台权限注意事项也集中在该指南。
 
 ## 推荐的任务流程
 
@@ -102,7 +108,7 @@ Lead 不应只接受完成报告。它应：
 
 Lead 确认每个分支确实对应被审查的 commit 后，执行本地集成并运行联合测试。注意：
 
-- Codex 原生 shell 在默认沙箱下可能无法写共享 `.git`，无法直接 merge；
+- Lead CLI 的原生 shell（已实测为 Codex 默认沙箱）可能无法写共享 `.git`，无法直接 merge；
 - 不要绕过沙箱。按 `AGENTS.md`，Lead 可以明确授权一个可信 DSH Worker 执行本地合并和运行组合测试，然后 Lead 自己检查集成后的文件和结果；
 - 不 push、不删除工作树，除非有明确授权；
 - 最终验收必须基于整合后的实际结果，而不能只看各 Worker 的局部测试报告。
@@ -140,19 +146,19 @@ Lead 确认每个分支确实对应被审查的 commit 后，执行本地集成�
 
 ### Lead 不调用 `workflow_record`
 
-- 确认 guard 插件已启用，且当前是新 revision 的 `Codex 主控模式` 会话；
+- 确认 guard 插件已启用，且当前是新 revision 的 Lead 模式（`Codex 主控模式` 或 `ACP 主控模式`）会话；
 - 检查 Lead 是否看到了 `workflow_record`；
 - 检查 `AGENTS.md` 是否放在目标项目根目录并被加载。
 
 ### 模式或 Worker 行为不符合预期
 
-- 看当前会话的 DSH 模式是否真的是 `Codex 主控模式`；
+- 看当前会话的 DSH 模式是否真的是 `Codex 主控模式` 或 `ACP 主控模式`；
 - 修改过 bundle 后，旧会话不会自动获得新模式；新建 Lead 会话；
 - 升级 DSH/插件后，先在普通会话验证 Provider，再用烟雾测试验证工作流。
 
 ### 让 Lead 改分支或直接写代码
 
-当前规则是 Lead 负责审查与集成，不负责常规实现。如果确实必须由 Lead 做异常修正，应在报告中说明原因。Codex 自带的 shell/文件工具能力由 Codex 自己的权限控制，DSH guard 无法限制。
+当前规则是 Lead 负责审查与集成，不负责常规实现。如果确实必须由 Lead 做异常修正，应在报告中说明原因。Lead CLI 自带的 shell/文件工具能力由该 CLI 自己的权限控制（Qoder 的 ACP 模式没有只读/Plan 档位），DSH guard 无法限制。
 
 ## 相关文档
 

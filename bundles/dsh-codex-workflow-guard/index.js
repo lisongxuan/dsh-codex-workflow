@@ -1,7 +1,7 @@
 export const name = 'codex-workflow-guard'
 export const inject = ['tools', 'agentPresets', 'agents', 'fs', 'workingDirectory']
 
-const LEAD_PRESET = 'codex-dsh-lead'
+const LEAD_PRESETS = new Set(['codex-dsh-lead', 'acp-dsh-lead'])
 const WORKER_PRESET = 'dsh-worker'
 const LEDGER_TOOL = 'workflow_record'
 const LEDGER_PATH = '.agents/workflow/ledger.jsonl'
@@ -77,7 +77,7 @@ export function apply(ctx) {
   ctx.tools.register({
     name: LEDGER_TOOL,
     host: 'independent',
-    description: 'Persist a Codex lead review or acceptance decision in the project workflow ledger. Use after independently checking the worker\'s actual artifacts; the Agent Teams board does not store result text or review states. Appends one JSON line to .agents/workflow/ledger.jsonl under the current working directory.',
+    description: 'Persist a workflow lead review or acceptance decision in the project workflow ledger. Use after independently checking the worker\'s actual artifacts; the Agent Teams board does not store result text or review states. Appends one JSON line to .agents/workflow/ledger.jsonl under the current working directory.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -124,8 +124,8 @@ export function apply(ctx) {
       if (exec.agent === undefined) {
         throw new ToolContextError('workflow_record requires an owning lead agent session')
       }
-      if (ctx.agentPresets.composedPreset(exec.agent.ctx) !== LEAD_PRESET) {
-        throw new ToolContextError('workflow_record is available only to the Codex lead preset')
+      if (!LEAD_PRESETS.has(ctx.agentPresets.composedPreset(exec.agent.ctx))) {
+        throw new ToolContextError('workflow_record is available only to a workflow lead preset')
       }
 
       const taskId = nonEmptyString(args.task_id, 'task_id', 200)
@@ -182,7 +182,7 @@ export function apply(ctx) {
   let disposed = false
 
   function filterFor(preset) {
-    if (preset === LEAD_PRESET) return { deny: HOST_TOOL_DENY }
+    if (LEAD_PRESETS.has(preset)) return { deny: HOST_TOOL_DENY }
     if (preset === WORKER_PRESET) return { deny: [...HOST_TOOL_DENY, LEDGER_TOOL] }
     return { deny: [LEDGER_TOOL] }
   }

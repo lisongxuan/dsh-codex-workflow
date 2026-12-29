@@ -1,4 +1,4 @@
-# DSH Codex × DeepSeek 多智能体工作流
+# DSH Codex / Qoder × DeepSeek 多智能体工作流
 
 中文 | [English](README.en.md)
 
@@ -6,14 +6,14 @@
 
 我需要一个能通过浏览器远程访问的 AI 开发环境，并在同一个工作区里使用 DSH 和 Codex。这套工作流就是为这个需求搭起来的。
 
-这套配置让 **Codex** 当主控（Lead）、**DeepSeek** 当执行者（Worker），一起在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）里完成开发任务：
+这套配置让 **Codex** 或 **Qoder CLI** 当主控（Lead）、**DeepSeek** 当执行者（Worker），一起在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）里完成开发任务。默认且已实测的是 Codex Lead + DeepSeek Worker；Qoder CLI 可作 Lead 或 Worker，目前是配置级支持，真实 ACP 握手尚未实测（见[版本与验证范围](#版本与验证范围)）。
 
 - **Lead**：理解需求、拆分任务、检查代码、审查结果、集成和最终验收。
 - **Worker**：在独立工作树里写代码、跑测试、提交改动。
 - **DSH**：提供 Agent 模式、子代理、工作树、Agent Teams 任务板和会话权限。
-- **Codex ACP 适配器**：把 Codex 会话接进 DSH 的工作区。
+- **ACP 适配器**：把 Codex 或 Qoder CLI 会话接进 DSH 的工作区。
 
-实现上，这套工作流基于 DSH 原生能力，由两个本地 DSH 插件、一份项目规则和几份参考配置组成；DSH、Codex、ACP 适配器和模型凭据来自你的本机环境。
+实现上，这套工作流基于 DSH 原生能力，由两个本地 DSH 插件、一份项目规则、几份参考配置和一个路由生成脚本组成；DSH、Codex/Qoder CLI、ACP 适配器和模型凭据来自你的本机环境。
 
 ## 它能做什么
 
@@ -28,7 +28,7 @@
 
 ```mermaid
 flowchart LR
-  U["用户"] --> L["Codex Lead<br/>Codex ACP 会话 · Codex 主控模式"]
+  U["用户"] --> L["Codex / Qoder Lead<br/>ACP 会话 · 主控模式"]
   L -->|"DSH subagent"| W["DeepSeek Worker<br/>DSH 执行模式"]
   W -->|"在独立 worktree 实现、测试、提交"| G["Git 仓库"]
   L -->|"审查、集成、联合验证"| G
@@ -43,20 +43,20 @@ flowchart LR
 
 各部分对应实现：
 
-- **模式包 `dsh-codex-workflow-preset`**：提供两个 Agent 模式。`codex-dsh-lead`（界面显示 **Codex 主控模式**）给 Lead 用，`dsh-worker`（**DSH 执行模式**）给 Worker 用；Lead 通过 `subagent` 创建 Worker 时默认使用后者。
-- **守卫插件 `dsh-codex-workflow-guard`**：按角色收窄 DSH 工具范围，并向 Lead 提供 `workflow_record`，用来把审查和验收结论写入 `.agents/workflow/ledger.jsonl`。
+- **模式包 `dsh-codex-workflow-preset`**：提供三个 Agent 模式。`codex-dsh-lead`（**Codex 主控模式**）给 Codex Lead；`acp-dsh-lead`（**ACP 主控模式**）给 Qoder CLI 等 ACP Lead，DSH 工具边界与前者相同；`dsh-worker`（**DSH 执行模式**）给 Worker。Lead 通过 `subagent` 创建 Worker 时默认使用后者。
+- **守卫插件 `dsh-codex-workflow-guard`**：按角色收窄 DSH 工具范围；两个 Lead 模式都可用 `workflow_record`，用来把审查和验收结论写入 `.agents/workflow/ledger.jsonl`。
 - **规则文件 `templates/AGENTS.md`**：复制到目标项目根目录，约定 Lead 和 Worker 怎么分工、怎么沟通、怎么提交和验收。
 - **Agent Teams**：DSH 内置任务板，用来跟踪任务、依赖和负责人；审查结论由 Lead 用 `workflow_record` 记录。
 - **工作树**：来自 DSH 的“变更请求与工作树”实验插件；Worker 在独立工作树中开发，Lead 按分支和提交审查、集成。
 
-Lead 的模型和推理强度由会话中的模型设置决定。
+Lead 的模型和推理强度由会话中的模型设置决定。Codex 与 Qoder CLI 都通过 ACP 适配器接入；Qoder 的 provider 路由是 `acp-qoder`，模型 id 从 DSH 模型选择器或 `qoder --list-models` 取得，不写死在仓库里。
 
 ## 一次任务怎么走
 
 ```mermaid
 sequenceDiagram
   actor U as 用户
-  participant L as Codex Lead
+  participant L as Codex / Qoder Lead
   participant W as DeepSeek Worker
   participant G as Git 仓库
   U->>L: 目标与验收标准
@@ -90,29 +90,32 @@ sequenceDiagram
 
 | 路径 | 内容 |
 | --- | --- |
-| [`bundles/dsh-codex-workflow-preset`](bundles/dsh-codex-workflow-preset) | 两个 Agent 模式：`Codex 主控模式` 与 `DSH 执行模式` |
-| [`bundles/dsh-codex-workflow-guard`](bundles/dsh-codex-workflow-guard) | Host 插件：按角色收窄工具范围 + Lead 专用的 `workflow_record` |
+| [`bundles/dsh-codex-workflow-preset`](bundles/dsh-codex-workflow-preset) | 三个 Agent 模式：`Codex 主控模式`、`ACP 主控模式` 与 `DSH 执行模式` |
+| [`bundles/dsh-codex-workflow-guard`](bundles/dsh-codex-workflow-guard) | Host 插件：按角色收窄工具范围 + 两个 Lead 模式可用的 `workflow_record` |
 | [`bundles/dsh-codex-workflow-guard/docs/DETAIL.md`](bundles/dsh-codex-workflow-guard/docs/DETAIL.md) | 守卫插件的详细说明 |
 | [`templates/AGENTS.md`](templates/AGENTS.md) | 复制到目标项目根目录的角色规则 |
-| [`config-snippets`](config-snippets) | ACP Agent、`opencode-go` Provider、子智能体模型设置的参考片段 |
+| [`config-snippets`](config-snippets) | Codex/Qoder ACP Agent、`opencode-go` Provider、子智能体模型设置的参考片段 |
+| [`scripts/render-qoder-subagent-settings.mjs`](scripts/render-qoder-subagent-settings.mjs) | 按真实 Qoder 模型 id 生成子智能体 `allowedModels` 片段 |
 | [`examples/parallel-test`](examples/parallel-test) | 三 Worker 并行开发/集成的烟雾测试夹具 |
 | [`docs/import-guide.md`](docs/import-guide.md) | 跨环境导入的详细步骤和排错 |
+| [`docs/qoder-guide.md`](docs/qoder-guide.md) | Qoder CLI 的安装登录、模型、权限与验证范围 |
 | [`docs/architecture.md`](docs/architecture.md) | 架构与设计说明 |
 | [`docs/operations.md`](docs/operations.md) | 日常使用、返工、集成和排错 |
 | [`docs/verification.md`](docs/verification.md) | 测试记录和已知限制 |
 
-## 已验证环境
+## 版本与验证范围
 
-| 组件 | 测试版本 |
+| 组件 | 版本 / 验证状态 |
 | --- | --- |
 | DeepSeek Harness | `0.3.0-rc.2`（Web profile） |
 | ACP 适配器 | `@zaimokuza/dsh-acp-adapter@0.3.0-rc.2.2` |
 | Codex ACP | `@agentclientprotocol/codex-acp@2.16.0`（内含 Codex CLI `0.177.4`） |
 | Codex 登录 | ChatGPT 登录 |
+| Qoder CLI | 配置级支持（未安装、未实测）：静态核查 `@qoder-ai/qodercli@1.2.7`；适配器目录快照为 `1.1.112` |
 | Worker 模型 | `opencode-go / deepseek-v4.1-flash` |
 | Worker 默认推理强度 | `high` |
-| `dsh-codex-workflow-preset` | `1.0.4` |
-| `dsh-codex-workflow-guard` | `1.0.0` |
+| `dsh-codex-workflow-preset` | `1.1.0` |
+| `dsh-codex-workflow-guard` | `1.1.0` |
 
 ## 快速开始
 
@@ -125,12 +128,18 @@ sequenceDiagram
 5. 新建会话：先选 **Codex 主控模式**，再选 Codex 模型；做烟雾测试时开启 Agent Teams。Worker 默认使用 DeepSeek V4.1 Flash + High。
 6. 按 [`examples/parallel-test`](examples/parallel-test/README.md) 跑一次烟雾测试，预期看到 `ACCEPTANCE_OK`。
 
-> **切换顺序**：先选 DSH 模式，再选 Codex 模型。在标准模式下先预选 Codex ACP 的 Agent access mode，再切到自定义模式时，可能报 `ACP_CONFIG_UNSUPPORTED`。
+### 可选：使用 Qoder CLI
+
+安装 Qoder CLI 并 `qoder login`，在 ACP 适配器添加 `qoder` profile（`args: ["--acp"]`）。**作 Lead**：新建会话先选 **ACP 主控模式**，再选 `acp-qoder` 下 Qoder 公布的模型；**作 Worker**：用 `scripts/render-qoder-subagent-settings.mjs --model <真实模型key>` 生成 `allowedModels`，再由 Lead 用 `subagent` 显式指定 `provider: acp-qoder` 和模型。
+
+安装配置、模型发现、后台权限和验证范围集中在 [`docs/qoder-guide.md`](docs/qoder-guide.md)。
+
+> **切换顺序**：先选 DSH 模式，再选 ACP 模型（Codex 或 Qoder）。在标准模式下先预选 Codex ACP 的 Agent access mode，再切到自定义模式时，可能报 `ACP_CONFIG_UNSUPPORTED`。
 
 ## 限制与注意
 
-- **守卫的范围是 DSH 工具。** Codex 自带的 shell、文件工具和原生子代理由 Codex 自身权限控制；新增的 Host 工具需要手动加进名单。
-- **版本和 Provider 按环境配置。** 默认使用 `opencode-go / deepseek-v4.1-flash`，其他版本或名称需要相应调整；测试记录和已知限制见 [`docs/verification.md`](docs/verification.md)。
+- **守卫的范围是 DSH 工具。** Codex/Qoder CLI 自带的 shell、文件工具和原生子代理由该 CLI 自身权限控制；新增的 Host 工具需要手动加进名单，Qoder 的只读与权限边界见 [`docs/qoder-guide.md`](docs/qoder-guide.md)。
+- **版本、Provider 和模型按环境配置。** 默认使用 `opencode-go / deepseek-v4.1-flash`，其他版本或名称需要相应调整；Qoder 模型 key 随账号变化，从实际模型列表选择。测试记录和已知限制见 [`docs/verification.md`](docs/verification.md)。
 - **权限与凭据自己管理。** 按自己的风险模型设置权限；API Key、登录文件等凭证保留在本机。
 
 ## 参考项目
@@ -139,6 +148,7 @@ sequenceDiagram
 - DSH ACP Adapter：<https://github.com/zaimokuza-yoshiteru/dsh-acp-adapter>
 - Codex ACP：<https://www.npmjs.com/package/@agentclientprotocol/codex-acp>
 - OpenAI Codex：<https://github.com/openai/codex>
+- Qoder CLI：<https://docs.qoder.com/zh/cli/acp>
 
 ## 许可协议
 
